@@ -76,6 +76,11 @@ public sealed record EndpointEdge
 
     /// <summary>The path callers post to.</summary>
     public required string Path { get; init; }
+
+    /// <summary>The known consumers calling the endpoint, in declaration order; <see langword="null"/>
+    /// when none are declared (an open endpoint), so systems without consumers serialize unchanged.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Consumers { get; init; }
 }
 
 /// <summary>

@@ -32,8 +32,10 @@ Each kind exposes only its own legal edges:
 | Extractor | — | messages | `From(port)` | `Calls(service)` | `Publishes` |
 | Loader | exactly 1 message | — | `To(port)` | `Calls(service)` | `Subscribes` |
 | Transactional integration | — | — | `From` / `To(port)` | `Calls(service)` | `From` and `To` |
+| Gateway | — | messages | — (serves `Exposes(endpoint, consumers…)`) | `Calls(service)` | `Exposes` |
+| Job | — | — | — | `Calls(service)` | — |
 
-`Subscribes`/`Publishes` are the asynchronous (message) edges; `From`/`To` are the edges out through ports; `Calls` records Dapr service app IDs the component invokes. A component may publish several distinct messages — several may share one channel; publishing the same message twice throws `InvalidOperationException` at the declaration. See [Messages](messages.md), [Ports](ports.md), and the [Model and DSL Reference](model.md).
+`Subscribes`/`Publishes` are the asynchronous (message) edges; `From`/`To` are the edges out through ports; `Calls` records Dapr service app IDs the component invokes — platform services inside the cluster; a system outside it is a port (see [Port or service?](ports.md#port-or-service)). A gateway's `Exposes` may name the endpoint's known consumers, which appear in the graph and generate nothing. A component may publish several distinct messages — several may share one channel; publishing the same message twice throws `InvalidOperationException` at the declaration. See [Messages](messages.md), [Ports](ports.md), and the [Model and DSL Reference](model.md).
 
 ## Declaring components
 

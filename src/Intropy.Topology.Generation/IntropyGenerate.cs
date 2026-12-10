@@ -159,7 +159,7 @@ public static class IntropyGenerate
                 p.PubSubName, p.TopicName, string.IsNullOrEmpty(p.Message) ? null : p.Message))),
             Optional(component.Ports.Select(c => new GraphPortUse(
                 c.PortName, Direction(c.Direction)))),
-            component.Endpoints is null ? null : Optional(component.Endpoints.Select(e => new GraphEndpoint(e.EndpointName, e.Path))),
+            component.Endpoints is null ? null : Optional(component.Endpoints.Select(e => new GraphEndpoint(e.EndpointName, e.Path, e.Consumers))),
             Optional(component.Uses),
             component.InternalQueue is null
                 ? null
@@ -237,8 +237,9 @@ public static class IntropyGenerate
 
     private sealed record GraphPortUse(string Port, string Direction);
 
-    /// <summary>An endpoint a gateway serves: its name, and the path an ingress routes to it.</summary>
-    private sealed record GraphEndpoint(string Name, string Path);
+    /// <summary>An endpoint a gateway serves: its name, the path an ingress routes to it, and the
+    /// known consumers calling it (omitted for an open endpoint).</summary>
+    private sealed record GraphEndpoint(string Name, string Path, IReadOnlyList<string>? Consumers);
 
     private sealed record GraphTopic(
         [property: JsonPropertyName("pubsub")] string PubSub,
