@@ -173,6 +173,28 @@ public class IntropyGenerateTests
         Assert.False(gateway.TryGetProperty("ports", out _));
         Assert.False(loader.TryGetProperty("endpoints", out _));
         Assert.False(json.RootElement.TryGetProperty("ports", out _));
+        Assert.False(endpoint.TryGetProperty("consumers", out _));
+    }
+
+    [Fact]
+    public void GraphJson_WithEndpointConsumers_ShouldEmitThemOnTheEndpoint()
+    {
+        // Arrange
+        var placed = MessageRef<OrderPlaced>.Define("order-placed");
+        var builder = SystemBuilder.Create("orders");
+        builder.AddGateway("order-gateway")
+            .Exposes(EndpointRef.Define("order-gateway-endpoint", "/order-placed"), ConsumerRef.Define("web-shop"))
+            .Publishes(placed);
+        builder.AddLoader("order-loader").Subscribes(placed);
+
+        // Act
+        using var json = JsonDocument.Parse(IntropyGenerate.GraphJson(builder.Build(), development: null));
+        var gateway = json.RootElement.GetProperty("components").EnumerateArray()
+            .Single(c => c.GetProperty("name").GetString() == "order-gateway");
+
+        // Assert
+        var endpoint = Assert.Single(gateway.GetProperty("endpoints").EnumerateArray());
+        Assert.Equal(["web-shop"], endpoint.GetProperty("consumers").EnumerateArray().Select(c => c.GetString()));
     }
 
     [Fact]

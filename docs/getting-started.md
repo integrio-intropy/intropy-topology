@@ -138,6 +138,8 @@ public sealed class OrderFlowDevelopment : IDevelopmentDefinition
 }
 ```
 
+A port whose deployed binding reaches an HTTP API resolves to a mock the same way: `development.Mock(Ports.InvoiceApi).FromOpenApi("mocks/invoice-api.openapi.yaml")`. Use a port, not a `ServiceRef`, for any system outside the cluster — see [Port or service?](concepts/ports.md#port-or-service).
+
 `Rerun` names a run-to-completion component — the shared `Components` constant keeps the name compiling against the system declaration. `AfterEachRun` waits after a run *completes* before starting the next; it is local host mechanism only, never written into generated artifacts — the deployed schedule lives in deployment configuration.
 
 ## Wire up the entry point
