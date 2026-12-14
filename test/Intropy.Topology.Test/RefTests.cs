@@ -176,3 +176,28 @@ public class EndpointRefTests
         Assert.Throws<ArgumentException>(() => EndpointRef.Define("Orders", "/orders"));
     }
 }
+
+public class ConsumerRefTests
+{
+    [Fact]
+    public void Define_WithValidName_ShouldExposeName()
+    {
+        // Act
+        var consumer = ConsumerRef.Define("web-shop");
+
+        // Assert
+        Assert.Equal("web-shop", consumer.Name);
+    }
+
+    [Theory]
+    [InlineData("WebShop")]
+    [InlineData("web.shop")]
+    [InlineData("")]
+    public void Define_WithInvalidLabel_ShouldThrowArgumentException(string name)
+    {
+        // Act & Assert
+#pragma warning disable CA1857
+        Assert.Throws<ArgumentException>(() => ConsumerRef.Define(name));
+#pragma warning restore CA1857
+    }
+}

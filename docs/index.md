@@ -4,9 +4,9 @@
 
 ## Overview
 
-Intropy.Topology lets a SystemHost project declare a system's components (extractors, loaders, transactional integrations), the edges between them (topics, ports), the platform services they invoke, and optional system-wide telemetry export in code. `Build()` validates the declaration and produces an immutable, serializable `SystemTopology` that the generation and Aspire backends consume.
+Intropy.Topology lets a SystemHost project declare a system's components (extractors, loaders, transactional integrations, gateways, jobs), the edges between them (topics, ports, endpoints), the platform services they invoke, and optional system-wide telemetry export in code. `Build()` validates the declaration and produces an immutable, serializable `SystemTopology` that the generation and Aspire backends consume.
 
-This is the **minimal model** — exactly the surface the system tutorial and `intropy sys create` use. The full model (aggregators, APIs, named publish ports, dev mocking) is preserved on the `full-topology` branch.
+This is the **minimal model** — exactly the surface the system tutorial and `intropy sys create` use. The full model (aggregators, APIs, named publish ports) is preserved on the `full-topology` branch.
 
 The topology models the edges *between* components — subscriptions, publishes, ports. Everything about the workload shape, including activation, lives in the component's own scaffold.
 

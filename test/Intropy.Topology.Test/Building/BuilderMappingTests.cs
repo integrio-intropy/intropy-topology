@@ -208,6 +208,37 @@ public class GatewayBuilderTests
         Assert.Throws<InvalidOperationException>(
             () => gateway.Exposes(EndpointRef.Define("other-endpoint", "/orders")));
     }
+
+    [Fact]
+    public void Exposes_WithConsumers_ShouldMaterializeThemOnTheEndpointInDeclarationOrder()
+    {
+        // Arrange
+        var s = SystemBuilder.Create("test-system");
+        s.AddGateway("order-gateway")
+            .Exposes(s_orders, ConsumerRef.Define("web-shop"), ConsumerRef.Define("pos"))
+            .Exposes(EndpointRef.Define("returns-endpoint", "/returns"))
+            .Publishes(TestMessages.Raw);
+        s.AddLoader("sink").Subscribes(TestMessages.Raw);
+
+        // Act
+        var endpoints = s.Build().Components[0].Endpoints!;
+
+        // Assert
+        Assert.Equal(["web-shop", "pos"], endpoints[0].Consumers);
+        // An open endpoint names no consumers; nothing materializes for it.
+        Assert.Null(endpoints[1].Consumers);
+    }
+
+    [Fact]
+    public void Exposes_WithTheSameConsumerTwice_ShouldThrow()
+    {
+        // Arrange
+        var gateway = SystemBuilder.Create("test-system").AddGateway("order-gateway");
+        var shop = ConsumerRef.Define("web-shop");
+
+        // Act & Assert
+        Assert.Throws<InvalidOperationException>(() => gateway.Exposes(s_orders, shop, shop));
+    }
 }
 
 public class JobBuilderTests

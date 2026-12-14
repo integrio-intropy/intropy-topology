@@ -171,7 +171,12 @@ internal static class TopologyMaterializer
                 }
                 : null,
             Endpoints = component.Kind is ComponentKind.Gateway
-                ? [.. component.EndpointCalls.Select(e => new EndpointEdge { EndpointName = e.Name, Path = e.Path })]
+                ? [.. component.EndpointCalls.Select(e => new EndpointEdge
+                {
+                    EndpointName = e.Endpoint.Name,
+                    Path = e.Endpoint.Path,
+                    Consumers = e.Consumers.Count == 0 ? null : [.. e.Consumers.Select(c => c.Name)],
+                })]
                 : null,
             // Minted from what the component reads, not declared: reading an external port means
             // keeping a cursor (writing one does not), and the store is the component's own.

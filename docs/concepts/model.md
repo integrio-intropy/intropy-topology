@@ -214,6 +214,7 @@ public static class Components
 | `AddLoader(name)` | `LoaderBuilder` | `Subscribes(message, when?, configure: sub => …)`, `To(port)`, `Calls(service)` | must subscribe at least once (once — a second `Subscribes` throws); `To` is optional |
 | `Subscribes(message, when?, configure: sub => …)` | `SubscriptionBuilder` | `AlsoHandles(message, when?)`, `IgnoreOthers()`, `InBatches(maxMessages, maxWait)` | every handled message on one channel — checked at the call; see [Subscriptions](subscriptions.md) |
 | `AddTransactionalIntegration(name)` | `TransactionalIntegrationBuilder` | `From(port)`, `To(port)`, `Calls(service)` | must have at least one `From` and at least one `To` |
+| `AddGateway(name)` | `GatewayBuilder` | `Exposes(endpoint)`, `Exposes(endpoint, consumers…)`, `Publishes(message)`, `Calls(service)` | must expose at least one endpoint |
 | `AddJob(name)` | `JobBuilder` | `Calls(service)` | none: a job declares no topic, port or endpoint, and is exempt from the no-edges warning |
 | `Otlp(endpoint)` | `OtlpBuilder` | `WithProtocol(protocol)`, `WithHeader(name, value)` | only one OTLP declaration per system |
 
@@ -271,6 +272,27 @@ Rules:
 - At least one `To` is required.
 - Multiple input and output ports are legal.
 - The model mints an internal queue on the system's pubsub, `<system>-pubsub`, with topic `internal-<component-name>`. This queue is internal workload shape and does not appear in public `Topics`.
+
+### Gateway
+
+A gateway serves HTTP endpoints callers push items to, and publishes each item it accepts. An endpoint may name the known consumers that call it; leave them out for an open endpoint whose callers you do not know.
+
+```csharp
+public static class Consumers
+{
+    public static readonly ConsumerRef WebShop = ConsumerRef.Define("web-shop");
+}
+
+builder.AddGateway("order-gateway")
+    .Exposes(Endpoints.Orders, Consumers.WebShop)
+    .Publishes(Messages.Orders);
+```
+
+Rules:
+
+- At least one `Exposes` is required; endpoint names and paths are unique per gateway, and one gateway serves each endpoint.
+- A gateway has no `From`/`To`: it reaches the outside world only through the endpoints it serves.
+- Consumers are descriptive. They appear on the endpoint in the model (`EndpointEdge.Consumers`) and in `graph`, and nothing is generated, deployed or resolved locally for them. Naming a consumer twice on one endpoint throws at the call site.
 
 ### Compile-time illegality
 
@@ -332,6 +354,7 @@ Each `Add*` call becomes one `ComponentModel` in declaration order.
 | `Ports` | Used ports as `(PortName, Direction)`, where direction is `In` or `Out`. |
 | `Uses` | Service app IDs invoked by this component. |
 | `InternalQueue` | Transactional integration internal queue, otherwise `null`. |
+| `Endpoints` | A gateway's served endpoints as `(EndpointName, Path, Consumers)`, otherwise `null`. `Consumers` is `null` for an open endpoint. |
 
 ### Topics and messages
 

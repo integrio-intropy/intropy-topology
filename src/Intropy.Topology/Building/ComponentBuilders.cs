@@ -254,7 +254,20 @@ public sealed class GatewayBuilder : ComponentBuilder<GatewayBuilder, GatewayCom
     /// <paramref name="endpoint"/>'s name or path.</exception>
     public GatewayBuilder Exposes(EndpointRef endpoint)
     {
-        Component.AddEndpoint(endpoint);
+        Component.AddEndpoint(endpoint, []);
+        return this;
+    }
+
+    /// <summary>Declares an endpoint the gateway serves, and the known consumers that call it.
+    /// Consumers are descriptive: they appear in the model and the graph, and nothing is
+    /// generated for them. Leave them out when the endpoint is open to callers you do not know.</summary>
+    /// <param name="endpoint">The endpoint callers post to.</param>
+    /// <param name="consumers">The callers the endpoint is for.</param>
+    /// <exception cref="InvalidOperationException">The gateway already exposes an endpoint with
+    /// <paramref name="endpoint"/>'s name or path, or a consumer is named twice.</exception>
+    public GatewayBuilder Exposes(EndpointRef endpoint, params ConsumerRef[] consumers)
+    {
+        Component.AddEndpoint(endpoint, consumers);
         return this;
     }
 

@@ -13,7 +13,7 @@ public abstract class Component
     private readonly List<MessageRef> _publishes = [];
     private readonly HashSet<string> _publishedMessages = new(StringComparer.Ordinal);
     private readonly List<(PortRef Port, PortDirection Direction)> _ports = [];
-    private readonly List<EndpointRef> _endpoints = [];
+    private readonly List<(EndpointRef Endpoint, IReadOnlyList<ConsumerRef> Consumers)> _endpoints = [];
     private readonly List<ServiceRef> _services = [];
     private readonly HashSet<string> _serviceAppIds = new(StringComparer.Ordinal);
 
@@ -41,7 +41,7 @@ public abstract class Component
 
     internal IReadOnlyList<ServiceRef> ServiceCalls => _services;
 
-    internal IReadOnlyList<EndpointRef> EndpointCalls => _endpoints;
+    internal IReadOnlyList<(EndpointRef Endpoint, IReadOnlyList<ConsumerRef> Consumers)> EndpointCalls => _endpoints;
 
     internal SubscriptionDeclaration AddSubscription(string componentName)
     {
@@ -68,22 +68,35 @@ public abstract class Component
         _ports.Add((port, direction));
     }
 
-    internal void AddEndpoint(EndpointRef endpoint)
+    internal void AddEndpoint(EndpointRef endpoint, IReadOnlyList<ConsumerRef> consumers)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
-        if (_endpoints.Any(e => e.Name == endpoint.Name))
+        ArgumentNullException.ThrowIfNull(consumers);
+        if (consumers.Any(c => c is null))
+        {
+            throw new ArgumentException("A consumer cannot be null.", nameof(consumers));
+        }
+
+        var duplicate = consumers.GroupBy(c => c.Name, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1);
+        if (duplicate is not null)
+        {
+            throw new InvalidOperationException(
+                $"Component '{Name}' names the consumer '{duplicate.Key}' more than once for the endpoint '{endpoint.Name}'.");
+        }
+
+        if (_endpoints.Any(e => e.Endpoint.Name == endpoint.Name))
         {
             throw new InvalidOperationException(
                 $"Component '{Name}' already exposes the endpoint '{endpoint.Name}'.");
         }
 
-        if (_endpoints.Any(e => e.Path == endpoint.Path))
+        if (_endpoints.Any(e => e.Endpoint.Path == endpoint.Path))
         {
             throw new InvalidOperationException(
                 $"Component '{Name}' already serves the path '{endpoint.Path}'; each endpoint needs a path of its own.");
         }
 
-        _endpoints.Add(endpoint);
+        _endpoints.Add((endpoint, [.. consumers]));
     }
 
     internal void AddService(ServiceRef service)

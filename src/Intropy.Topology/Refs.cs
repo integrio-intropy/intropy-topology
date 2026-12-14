@@ -175,3 +175,24 @@ public sealed record EndpointRef
     public static EndpointRef Define([ConstantExpected] string name, [ConstantExpected] string path) =>
         new(NameRules.RequireLabel(name, nameof(name)), NameRules.RequirePath(path, nameof(path)));
 }
+
+/// <summary>
+/// A consumer — a known caller of an endpoint, such as the web shop a gateway exists for. It is
+/// descriptive only: it puts the caller in the graph, and nothing is generated, deployed or
+/// resolved locally for it. Unlike a <see cref="PortRef"/>, which the component reaches, a
+/// consumer reaches the component. Consumers are declared in the SystemHost (typically a
+/// scaffolded <c>Consumers.cs</c>) and materialize on the endpoints that name them.
+/// </summary>
+public sealed record ConsumerRef
+{
+    /// <summary>The consumer's name (DNS-1123 label, e.g. <c>web-shop</c>).</summary>
+    public string Name { get; }
+
+    private ConsumerRef(string name) => Name = name;
+
+    /// <summary>Declares a consumer.</summary>
+    /// <param name="name">The consumer's name (DNS-1123 label).</param>
+    /// <exception cref="ArgumentException">The name is not a valid DNS-1123 label.</exception>
+    public static ConsumerRef Define([ConstantExpected] string name) =>
+        new(NameRules.RequireLabel(name, nameof(name)));
+}
