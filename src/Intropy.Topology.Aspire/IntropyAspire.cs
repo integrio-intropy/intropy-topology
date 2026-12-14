@@ -156,16 +156,17 @@ public static class IntropyAspire
         {
             // Each integration gets its own staged component set: its local files plus the
             // generated system overlay, at a stable inspectable path under obj/.
-            var stagedPath = ComponentOverlay.Stage(builder.AppHostDirectory, component.Name, componentsPath);
+            var localName = ProjectConvention.LocalName(component);
+            var stagedPath = ComponentOverlay.Stage(builder.AppHostDirectory, localName, component.Name, componentsPath);
 
-            var projectPath = ProjectConvention.Resolve(builder.AppHostDirectory, component.Name);
+            var projectPath = ProjectConvention.Resolve(builder.AppHostDirectory, localName);
             if (!File.Exists(projectPath))
             {
-                unresolved.Add($"{component.Name} (expected {projectPath})");
+                unresolved.Add($"{localName} (expected {projectPath})");
                 continue;
             }
 
-            var project = builder.AddProject(component.Name, projectPath);
+            var project = builder.AddProject(localName, projectPath);
             // The endpoint makes Aspire allocate a port and inject ASPNETCORE_URLS (without it
             // every Kestrel binds the 5000 default) and gives the Dapr sidecar its app-port. A
             // project whose launch profile names an http URL keeps that port: a gateway's callers
@@ -198,6 +199,12 @@ public static class IntropyAspire
         // subscribes each topic. Publish/subscribe cycles cannot be ordered — skip entirely
         // rather than deadlock.
         var precedence = StartupOrdering.SubscriberPrecedence(topology);
+        // The precedence speaks the model's names; the sidecars are named after the local resources.
+        var localNames = topology.Components
+            .GroupBy(c => c.Name, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => ProjectConvention.LocalName(g.First()), StringComparer.Ordinal);
+        string SidecarOf(string componentName) =>
+            DaprSidecarIdentity.CliName(localNames.GetValueOrDefault(componentName, componentName));
         if (StartupOrdering.HasCycle(precedence))
         {
             Console.Error.WriteLine(
@@ -221,8 +228,7 @@ public static class IntropyAspire
 
             if (materialized.Length > 0)
             {
-                sidecarWaits[DaprSidecarIdentity.CliName(publisher)] =
-                    [.. materialized.Select(DaprSidecarIdentity.CliName)];
+                sidecarWaits[SidecarOf(publisher)] = [.. materialized.Select(SidecarOf)];
             }
         }
     }
@@ -236,7 +242,7 @@ public static class IntropyAspire
     internal static RunToCompletionSidecars RunToCompletionSidecarsFor(SystemTopology topology) =>
         new(topology.Components
             .Where(c => IsRunToCompletion(c.Kind))
-            .Select(c => DaprSidecarIdentity.CliName(c.Name))
+            .Select(c => DaprSidecarIdentity.CliName(ProjectConvention.LocalName(c)))
             .ToHashSet(StringComparer.Ordinal));
 
     /// <summary>
@@ -253,7 +259,7 @@ public static class IntropyAspire
         return new(topology.Components
             .Where(c => IsRunToCompletion(c.Kind))
             .ToDictionary(
-                c => c.Name,
+                ProjectConvention.LocalName,
                 c => declared.TryGetValue(c.Name, out var delay) ? delay : RunToCompletionComponents.DefaultRestartDelay,
                 StringComparer.Ordinal));
     }

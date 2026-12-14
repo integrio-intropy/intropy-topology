@@ -35,3 +35,23 @@ internal sealed class EmptySystemRule : IModelRule
         }
     }
 }
+
+/// <summary>A qualified component name must still be a DNS-1123 label: it is the component's
+/// Dapr app-id and Kubernetes resource name. The declared name and the prefix are each checked
+/// where they are declared; only their join can be too long.</summary>
+internal sealed class QualifiedComponentNameRule : IModelRule
+{
+    public IEnumerable<TopologyDiagnostic> Evaluate(SystemTopology topology)
+    {
+        foreach (var component in topology.Components.Where(c => c.DeclaredName is not null))
+        {
+            if (!NameRules.IsValidLabel(component.Name))
+            {
+                yield return new TopologyDiagnostic(
+                    DiagnosticSeverity.Error,
+                    $"The qualified name '{component.Name}' of component '{component.DeclaredName}' is not a DNS-1123 label of at most 63 characters; shorten the component's name or the system's prefix.",
+                    component.Name);
+            }
+        }
+    }
+}

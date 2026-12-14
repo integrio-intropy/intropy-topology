@@ -41,7 +41,7 @@ public sealed class ComponentOverlayTests : IDisposable
         var generated = WriteGeneratedComponent("pubsub-a.yaml", "pubsub-a", "pubsub.redis");
 
         // Act
-        var staged = ComponentOverlay.Stage(AppHostDir, "order-extractor", generated);
+        var staged = ComponentOverlay.Stage(AppHostDir, "order-extractor", "order-extractor", generated);
 
         // Assert
         Assert.Equal(
@@ -61,7 +61,7 @@ public sealed class ComponentOverlayTests : IDisposable
         var generated = WriteGeneratedComponent("pubsub-generated.yaml", "pubsub", "pubsub.redis");
 
         // Act
-        var staged = ComponentOverlay.Stage(AppHostDir, "order-extractor", generated);
+        var staged = ComponentOverlay.Stage(AppHostDir, "order-extractor", "order-extractor", generated);
 
         // Assert — one component named "pubsub" survives, and it is the generated one.
         var file = Assert.Single(Directory.GetFiles(staged));
@@ -85,8 +85,8 @@ public sealed class ComponentOverlayTests : IDisposable
             """);
 
         // Act
-        var consumer = ComponentOverlay.Stage(AppHostDir, "order-extractor", dir);
-        var nonConsumer = ComponentOverlay.Stage(AppHostDir, "order-loader", dir);
+        var consumer = ComponentOverlay.Stage(AppHostDir, "order-extractor", "order-extractor", dir);
+        var nonConsumer = ComponentOverlay.Stage(AppHostDir, "order-loader", "order-loader", dir);
 
         // Assert
         Assert.Single(Directory.GetFiles(consumer));
@@ -94,16 +94,44 @@ public sealed class ComponentOverlayTests : IDisposable
     }
 
     [Fact]
+    public void Stage_WithQualifiedAppId_ShouldReadTheFolderAndMatchScopesByAppId()
+    {
+        // Arrange — a qualified component: its folder and staged set carry the declared name,
+        // while generated resources are scoped to its app-id.
+        WriteLocalComponent("order-extractor", "inbound.yaml", "inbound", "bindings.localstorage");
+        var dir = Directory.CreateDirectory(Path.Combine(_workspace, "generated", "components")).FullName;
+        File.WriteAllText(Path.Combine(dir, "idempotency-service.yaml"), """
+            apiVersion: dapr.io/v1alpha1
+            kind: HTTPEndpoint
+            metadata:
+              name: idempotency-service
+            spec:
+              baseUrl: http://localhost:8585/rest/Idempotency/1
+            scopes:
+            - sales-order-extractor
+            """);
+
+        // Act
+        var staged = ComponentOverlay.Stage(AppHostDir, "order-extractor", "sales-order-extractor", dir);
+
+        // Assert
+        Assert.Equal(Path.Combine(AppHostDir, "obj", "dapr-components", "order-extractor"), staged);
+        Assert.Equal(
+            ["idempotency-service.yaml", "inbound.yaml"],
+            Directory.GetFiles(staged).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void Stage_CalledAgain_ShouldDropFilesFromThePreviousRun()
     {
         // Arrange — a first staging leaves a file behind that the next topology no longer has.
         var generated = WriteGeneratedComponent("pubsub-a.yaml", "pubsub-a", "pubsub.redis");
-        ComponentOverlay.Stage(AppHostDir, "order-extractor", generated);
+        ComponentOverlay.Stage(AppHostDir, "order-extractor", "order-extractor", generated);
         File.Delete(Path.Combine(generated, "pubsub-a.yaml"));
         File.WriteAllText(Path.Combine(generated, "pubsub-b.yaml"), ComponentYaml("pubsub-b", "pubsub.redis"));
 
         // Act
-        var staged = ComponentOverlay.Stage(AppHostDir, "order-extractor", generated);
+        var staged = ComponentOverlay.Stage(AppHostDir, "order-extractor", "order-extractor", generated);
 
         // Assert
         Assert.Equal("pubsub-b.yaml", Path.GetFileName(Assert.Single(Directory.GetFiles(staged))));
@@ -113,7 +141,7 @@ public sealed class ComponentOverlayTests : IDisposable
     public void Stage_WithoutLocalOrGeneratedComponents_ShouldStageAnEmptyDirectory()
     {
         // Act — neither directory exists.
-        var staged = ComponentOverlay.Stage(AppHostDir, "order-extractor", Path.Combine(_workspace, "missing"));
+        var staged = ComponentOverlay.Stage(AppHostDir, "order-extractor", "order-extractor", Path.Combine(_workspace, "missing"));
 
         // Assert
         Assert.True(Directory.Exists(staged));
@@ -178,7 +206,7 @@ public sealed class ComponentOverlayTests : IDisposable
 
         // Act & Assert
         var ex = Assert.Throws<InvalidOperationException>(
-            () => ComponentOverlay.Stage(AppHostDir, "order-extractor", dir));
+            () => ComponentOverlay.Stage(AppHostDir, "order-extractor", "order-extractor", dir));
         Assert.Contains("multiple YAML documents", ex.Message, StringComparison.Ordinal);
     }
 

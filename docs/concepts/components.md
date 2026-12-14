@@ -47,7 +47,24 @@ s.AddExtractor("order-extractor")
     .Publishes(Messages.Orders);
 ```
 
-Component names are DNS-1123 labels, validated at the call site with an `ArgumentException` — they become Kubernetes resource names and Dapr app-ids.
+Component names are DNS-1123 labels, validated at the call site with an `ArgumentException`.
+
+### Qualified names
+
+Kubernetes, Dapr and the catalog see every system's components side by side, so a component's identity must be unique across systems, while inside its own system a short name reads better. `QualifyComponentsWith(prefix)` gives both: components are declared with short names, and the system qualifies each one as `<prefix>-<declared name>`. The system's name is the conventional prefix, and the one the templates render.
+
+```csharp
+public void Define(SystemBuilder builder)
+{
+    builder.QualifyComponentsWith(SystemName);     // "ecom-price-sync"
+
+    builder.AddExtractor("m3-extractor")           // the component ecom-price-sync-m3-extractor
+        .From(Ports.M3ExtractorSource)
+        .Publishes(Messages.PriceList);
+}
+```
+
+The qualified name is the component's `Name` in the model, so it is everything deployed or generated: the Dapr app-id, the Kubernetes resource name, the scopes it appears in, its `Subscription` resource, cursor store and internal queue, its runtime config, and `INTROPY__COMPONENT`. The declared name is recorded as `DeclaredName`, and names only what is local to the machine: the component's folder by the run backend's convention (`../m3-extractor/`) and its resource in the Aspire dashboard. The prefix is declared once per system (a second call throws) and applies to every component, whatever the order of the calls; a qualified name longer than a DNS-1123 label (63 characters) fails `Build()`. A system that declares no prefix keeps its declared names as its identities, and its model serializes unchanged.
 
 ## Minted identities
 

@@ -8,6 +8,7 @@ internal static class TopologyRules
     private static readonly IModelRule[] ModelRules =
     [
         new Rules.DuplicateComponentNameRule(),
+        new Rules.QualifiedComponentNameRule(),
         new Rules.EmptySystemRule(),
         new Rules.MissingRequiredOutputRule(),
         new Rules.MissingRequiredSubscriptionRule(),

@@ -9,8 +9,22 @@ namespace Intropy.Topology.Model;
 /// </summary>
 public sealed record ComponentModel
 {
-    /// <summary>The component's name (K8s resource name / Dapr app-id).</summary>
+    /// <summary>The component's name (K8s resource name / Dapr app-id): the declared name,
+    /// qualified as <c>&lt;prefix&gt;-&lt;declared name&gt;</c> when the system declares a prefix
+    /// (<see cref="SystemBuilder.QualifyComponentsWith"/>). Every other name in the model that
+    /// refers to a component — publishers, subscribers, port users, service consumers — is this
+    /// one.</summary>
     public required string Name { get; init; }
+
+    /// <summary>
+    /// The name the component was declared with, when the system qualifies component names and
+    /// <see cref="Name"/> therefore differs from it; <see langword="null"/> otherwise, and then
+    /// omitted when serializing, so systems that do not qualify serialize unchanged. It names the
+    /// component's folder by the run backend's convention and its resource in the local
+    /// dashboard, and nothing deployed.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DeclaredName { get; init; }
 
     /// <summary>The component kind this component was declared as.</summary>
     public required ComponentKind Kind { get; init; }

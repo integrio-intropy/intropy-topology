@@ -49,6 +49,7 @@ Some semantic invariants are knowable at the exact line where the mistake is mad
 | Severity | Rule |
 |----------|------|
 | Error | Every component needs a unique name |
+| Error | A qualified component name must be a DNS-1123 label of at most 63 characters |
 | Error | A system must declare at least one component |
 | Error | One message name must not resolve to two different channels |
 | Error | One message name must not carry two different event contract types |

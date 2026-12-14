@@ -140,11 +140,14 @@ public sealed class DevelopmentBuilder
     }
 
     /// <summary>Declares how often a run-to-completion component is re-run locally.</summary>
-    /// <param name="componentName">The name of an extractor, transactional integration or job in the topology.</param>
+    /// <param name="componentName">The name of an extractor, transactional integration or job in the
+    /// topology: the name it was declared with, or its qualified name when the system qualifies
+    /// component names. The manifest records the qualified name.</param>
     public RerunBuilder Rerun(string componentName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(componentName);
-        var component = _topology.Components.SingleOrDefault(candidate => candidate.Name == componentName);
+        var component = _topology.Components.SingleOrDefault(candidate =>
+            candidate.Name == componentName || candidate.DeclaredName == componentName);
         if (component is null)
         {
             throw new DevelopmentValidationException($"Component '{componentName}' is not declared by the system topology.");
@@ -156,12 +159,12 @@ public sealed class DevelopmentBuilder
                 $"Component '{componentName}' is a {component.Kind} and stays resident; only run-to-completion components (extractors, transactional integrations and jobs) can be re-run.");
         }
 
-        if (_reruns.Any(candidate => candidate.ComponentName == componentName))
+        if (_reruns.Any(candidate => candidate.ComponentName == component.Name))
         {
             throw new DevelopmentValidationException($"Component '{componentName}' has more than one re-run declaration.");
         }
 
-        var declaration = new RerunDeclaration(componentName);
+        var declaration = new RerunDeclaration(component.Name);
         _reruns.Add(declaration);
         return new RerunBuilder(declaration);
     }
@@ -392,7 +395,7 @@ public sealed record PortSetting(string PortName, string Key, string Value);
 /// never written into the generated artifacts, so it cannot drift with the deployed schedule
 /// that deployment configuration owns.
 /// </summary>
-/// <param name="ComponentName">The component to re-run.</param>
+/// <param name="ComponentName">The component to re-run, by its <see cref="ComponentModel.Name"/>.</param>
 /// <param name="Delay">The wait between a local run's completion and its next start.</param>
 public sealed record ComponentRerun(string ComponentName, TimeSpan Delay);
 

@@ -141,6 +141,7 @@ public static class IntropyGenerate
 
     private sealed record GraphComponent(
         string Name,
+        string? DeclaredName,
         string Kind,
         IReadOnlyList<GraphSubscription>? Subscribes,
         IReadOnlyList<GraphPublication>? Publishes,
@@ -153,6 +154,7 @@ public static class IntropyGenerate
     {
         public static GraphComponent From(ComponentModel component) => new(
             component.Name,
+            component.DeclaredName,
             KebabCase(component.Kind.ToString()),
             Optional(component.Subscribes.Select(s => GraphSubscription.From(component.Name, s))),
             Optional(component.Publishes.Select(p => new GraphPublication(

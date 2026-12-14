@@ -20,7 +20,8 @@ internal static class TopologyMaterializer
 
         foreach (var component in builder.Components)
         {
-            components.Add(MaterializeComponent(component, builder.PubSubName, topics, messages, ports, services));
+            components.Add(MaterializeComponent(
+                component, builder.QualifiedNameFor(component.Name), builder.PubSubName, topics, messages, ports, services));
         }
 
         return new SystemTopology
@@ -81,6 +82,7 @@ internal static class TopologyMaterializer
 
     private static ComponentModel MaterializeComponent(
         Component component,
+        string name,
         string systemPubSub,
         Dictionary<(string PubSub, string Topic), TopicAccumulator> topics,
         Dictionary<string, MessageAccumulator> messages,
@@ -107,8 +109,8 @@ internal static class TopologyMaterializer
 
             foreach (var message in subscription.Messages)
             {
-                AccumulateTopic(topics, message, systemPubSub).Subscribers.Add(component.Name);
-                AccumulateMessage(messages, message, systemPubSub).Subscribers.Add(component.Name);
+                AccumulateTopic(topics, message, systemPubSub).Subscribers.Add(name);
+                AccumulateMessage(messages, message, systemPubSub).Subscribers.Add(name);
             }
         }
 
@@ -121,15 +123,15 @@ internal static class TopologyMaterializer
                 TopicName = message.TopicName,
                 Message = message.Name,
             });
-            AccumulateTopic(topics, message, systemPubSub).Publishers.Add(component.Name);
-            AccumulateMessage(messages, message, systemPubSub).Publishers.Add(component.Name);
+            AccumulateTopic(topics, message, systemPubSub).Publishers.Add(name);
+            AccumulateMessage(messages, message, systemPubSub).Publishers.Add(name);
         }
 
         var portEdges = new List<PortEdge>();
         var seenPortEdges = new HashSet<(string, PortDirection)>();
         foreach (var (port, direction) in component.PortCalls)
         {
-            AccumulatePort(ports, port, direction).UsedBy.Add(component.Name);
+            AccumulatePort(ports, port, direction).UsedBy.Add(name);
             if (seenPortEdges.Add((port.Name, direction)))
             {
                 portEdges.Add(new PortEdge { PortName = port.Name, Direction = direction });
@@ -145,7 +147,7 @@ internal static class TopologyMaterializer
                 services[service.AppId] = accumulator = new ServiceAccumulator();
             }
 
-            accumulator.Consumers.Add(component.Name);
+            accumulator.Consumers.Add(name);
             if (seenServices.Add(service.AppId))
             {
                 serviceAppIds.Add(service.AppId);
@@ -154,7 +156,8 @@ internal static class TopologyMaterializer
 
         return new ComponentModel
         {
-            Name = component.Name,
+            Name = name,
+            DeclaredName = name == component.Name ? null : component.Name,
             Kind = component.Kind,
             Subscribes = subscribes,
             Publishes = publishes,
@@ -167,7 +170,7 @@ internal static class TopologyMaterializer
                 ? new InternalQueue
                 {
                     PubSubName = systemPubSub,
-                    TopicName = InternalQueue.TopicNameFor(component.Name),
+                    TopicName = InternalQueue.TopicNameFor(name),
                 }
                 : null,
             Endpoints = component.Kind is ComponentKind.Gateway
@@ -181,7 +184,7 @@ internal static class TopologyMaterializer
             // Minted from what the component reads, not declared: reading an external port means
             // keeping a cursor (writing one does not), and the store is the component's own.
             CursorStore = component.PortCalls.Any(p => p.Port.Kind is PortKind.External && p.Direction is PortDirection.In)
-                ? ComponentModel.CursorStoreNameFor(component.Name)
+                ? ComponentModel.CursorStoreNameFor(name)
                 : null,
         };
     }

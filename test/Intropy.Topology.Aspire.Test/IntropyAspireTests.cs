@@ -334,6 +334,68 @@ public sealed class IntropyAspireTests : IDisposable
         Assert.Equal("order-loader", SidecarOptions(builder, "order-loader").AppId);
     }
 
+    private static SystemTopology QualifiedTopology()
+    {
+        var s = SystemBuilder.Create("sales");
+        s.QualifyComponentsWith(s.SystemName);
+        s.AddExtractor("order-extractor").From(s_webshop).Publishes(s_raw);
+        s.AddLoader("order-loader").Subscribes(s_raw).To(s_erp);
+        return s.Build();
+    }
+
+    [Fact]
+    public void Apply_WithQualifiedComponents_ShouldNameResourcesByDeclaredName_AndAppIdsByQualifiedName()
+    {
+        // Arrange — the projects live in folders named after the declared names.
+        var builder = CreateBuilder();
+
+        // Act
+        IntropyAspire.Apply(builder, QualifiedTopology(), GeneratedRoot);
+
+        // Assert
+        Assert.Equal(
+            ["order-extractor", "order-loader"],
+            builder.Resources.OfType<ProjectResource>().Select(r => r.Name).Order(StringComparer.Ordinal));
+        Assert.Equal("sales-order-extractor", SidecarOptions(builder, "order-extractor").AppId);
+        Assert.Equal("sales-order-loader", SidecarOptions(builder, "order-loader").AppId);
+    }
+
+    [Fact]
+    public async Task Apply_WithQualifiedComponents_ShouldPassTheQualifiedNameAndConfig()
+    {
+        // Arrange
+        var builder = CreateBuilder();
+        IntropyAspire.Apply(builder, QualifiedTopology(), GeneratedRoot);
+        var resource = builder.Resources.OfType<IResourceWithEnvironment>().Single(r => r.Name == "order-extractor");
+
+        // Act
+        var env = await resource.GetEnvironmentVariableValuesAsync(DistributedApplicationOperation.Publish);
+
+        // Assert — the component's identity is the qualified name, as deployed.
+        Assert.Equal("sales-order-extractor", env["INTROPY__COMPONENT"]);
+        Assert.Equal(
+            Path.Combine(GeneratedRoot, GeneratedArtifacts.ConfigDir, "sales-order-extractor.intropy.json"),
+            env["INTROPY__CONFIG"]);
+    }
+
+    [Fact]
+    public void RunToCompletionFor_WithQualifiedComponents_ShouldKeyByLocalResourceName()
+    {
+        // Arrange — the manifest records the qualified name; the host acts on the local resources.
+        var development = new DevelopmentManifest(
+            [], [], [new ComponentRerun("sales-order-extractor", TimeSpan.FromSeconds(30))]);
+
+        // Act
+        var exempt = IntropyAspire.RunToCompletionSidecarsFor(QualifiedTopology());
+        var scheduled = IntropyAspire.RunToCompletionComponentsFor(QualifiedTopology(), development);
+
+        // Assert
+        Assert.Equal(["order-extractor-dapr-cli"], exempt.Names);
+        Assert.Equal(
+            new Dictionary<string, TimeSpan> { ["order-extractor"] = TimeSpan.FromSeconds(30) },
+            scheduled.RestartDelays);
+    }
+
     [Fact]
     public void Apply_ShouldPointSidecarResourcesPath_AtTheComponentsOwnStagedOverlay()
     {

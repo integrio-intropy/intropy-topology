@@ -1,3 +1,5 @@
+using Intropy.Topology.Model;
+
 namespace Intropy.Topology.Aspire;
 
 /// <summary>
@@ -9,6 +11,14 @@ namespace Intropy.Topology.Aspire;
 /// </summary>
 internal static class ProjectConvention
 {
+    /// <summary>
+    /// The name a component goes by on this machine: its folder, its Aspire resource, and the
+    /// resources the Dapr toolkit derives from that (the sidecar's <c>-dapr-cli</c>). It is the
+    /// declared name, so a system that qualifies its components keeps short folders and a
+    /// readable dashboard; the sidecar's app-id stays <see cref="ComponentModel.Name"/>.
+    /// </summary>
+    public static string LocalName(ComponentModel component) => component.DeclaredName ?? component.Name;
+
     /// <summary>The integration's root folder: the sibling folder named after the component.</summary>
     public static string IntegrationRoot(string appHostDirectory, string componentName) =>
         Path.GetFullPath(Path.Combine(appHostDirectory, "..", componentName));
