@@ -129,7 +129,8 @@ Names in the topology are minted facts. Backends and deployment consume them ins
 | Name | Rule | Used as |
 |------|------|---------|
 | System name | DNS-1123 label | message group name, system identity |
-| Component name | DNS-1123 label | Kubernetes resource name and Dapr app ID |
+| Component name | DNS-1123 label | Kubernetes resource name and Dapr app ID; qualified as `<prefix>-<name>` when the system declares a prefix, which must also be a DNS-1123 label |
+| Component prefix | DNS-1123 label | joined to each declared component name with a hyphen (`QualifyComponentsWith`); conventionally the system's name |
 | Message name | DNS-1123 subdomain | logical message identity |
 | Pubsub name | DNS-1123 subdomain | Dapr pubsub component name |
 | Topic name | DNS-1123 subdomain | Dapr pubsub topic name |
@@ -217,6 +218,7 @@ public static class Components
 | `AddGateway(name)` | `GatewayBuilder` | `Exposes(endpoint)`, `Exposes(endpoint, consumers…)`, `Publishes(message)`, `Calls(service)` | must expose at least one endpoint |
 | `AddJob(name)` | `JobBuilder` | `Calls(service)` | none: a job declares no topic, port or endpoint, and is exempt from the no-edges warning |
 | `Otlp(endpoint)` | `OtlpBuilder` | `WithProtocol(protocol)`, `WithHeader(name, value)` | only one OTLP declaration per system |
+| `QualifyComponentsWith(prefix)` | `SystemBuilder` | — | one prefix per system (a second call throws); every qualified name must be a DNS-1123 label — see [Qualified names](components.md#qualified-names) |
 
 Every component builder also exposes `Component`, an optional typed handle with the declared component's `Name` and `Kind`.
 
@@ -347,7 +349,8 @@ Each `Add*` call becomes one `ComponentModel` in declaration order.
 
 | Field | Meaning |
 |-------|---------|
-| `Name` | Component name. |
+| `Name` | Component name: `<prefix>-<declared name>` when the system declares a prefix, the declared name otherwise. Every reference to a component elsewhere in the model (publishers, subscribers, port users, service consumers) uses it. |
+| `DeclaredName` | The name the component was declared with, when it differs from `Name`; otherwise `null` and omitted. Names the component's folder and its local dashboard resource, nothing deployed. |
 | `Kind` | `Extractor`, `Loader`, `TransactionalIntegration`, `Gateway`, or `Job`. |
 | `Subscribes` | Topic subscriptions as `(PubSubName, TopicName)`. |
 | `Publishes` | Published topics as `(PubSubName, TopicName)`. |
@@ -425,6 +428,7 @@ Materialization is deterministic so serialized topology JSON is stable across ru
 | Severity | Rule |
 |----------|------|
 | Error | Component names must be unique. |
+| Error | A qualified component name must be a DNS-1123 label (at most 63 characters). |
 | Error | A system must declare at least one component. |
 | Error | One message name must not resolve to multiple channels. |
 | Error | One message name must not carry multiple payload contract types. |
@@ -470,7 +474,7 @@ public sealed class OrderFlowDevelopment : IDevelopmentDefinition
 | `Mock(service).FromOpenApi(path)` | Resolves a used service to a local OpenAPI-backed mock, reached through a Dapr `HTTPEndpoint` named after its app ID. | Service must be used by the topology; artifact must be OpenAPI 3.0.x, self-contained, readable, and inside the SystemHost directory. |
 | `Mock(port).FromOpenApi(path)` | Resolves a used port whose deployed binding reaches an HTTP API to a local OpenAPI-backed mock: the port's binding becomes `bindings.http` on the mock, under the port's own name. | Port must be used by the topology and have no file resolution; same artifact rules as a service mock. Service and port mocks must not share a contract `info.title` and `info.version`. |
 | `Files(port).RootPath(path)` | Resolves a used port to a local folder. | Port must be used by the topology and have no mock; path must stay inside the SystemHost directory. |
-| `Rerun(name).AfterEachRun(delay)` | Re-runs a run-to-completion component (extractor, transactional integration or job) once `delay` has passed after a run completes. | Name must be declared by the topology and belong to a run-to-completion component; delay must be positive and declared at most once. |
+| `Rerun(name).AfterEachRun(delay)` | Re-runs a run-to-completion component (extractor, transactional integration or job) once `delay` has passed after a run completes. | Name — declared or qualified — must be declared by the topology and belong to a run-to-completion component; delay must be positive and declared at most once. The manifest records the qualified name. |
 
 Every used port must resolve locally to a folder or a mock, never both, when a development definition is built. The re-run delay is local host mechanism only: it is never written into generated artifacts, so it cannot drift with the deployed schedule that deployment configuration owns.
 

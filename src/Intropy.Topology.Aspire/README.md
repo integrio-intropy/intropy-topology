@@ -32,6 +32,8 @@ Each topology component is resolved to a sibling project relative to the SystemH
 - `order-extractor` resolves to `../order-extractor/src/*.csproj` when `src` contains exactly one project;
 - otherwise it resolves to `../order-extractor/order-extractor.csproj`.
 
+A system that qualifies its components (`QualifyComponentsWith`) keeps them in folders named after their declared names: `m3-extractor`, qualified as `ecom-price-sync-m3-extractor`, still resolves to `../m3-extractor/`. The Aspire resource carries the declared name too, so the dashboard stays readable; the sidecar's app-id, the generated scopes, `INTROPY__COMPONENT` and the runtime config carry the qualified name, as deployed.
+
 A component's standalone Dapr resources live at `../<component>/local/dapr-components/`. For Aspire runs, they are staged with generated resources at the stable, inspectable path `obj/dapr-components/<component>/`; generated resources replace local resources with the same Dapr `metadata.name`.
 
 ## Runtime behavior

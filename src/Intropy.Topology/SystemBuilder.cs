@@ -15,6 +15,7 @@ public sealed class SystemBuilder
 {
     private readonly List<Component> _components = [];
     private OtlpBuilder? _otlp;
+    private string? _componentPrefix;
 
     /// <summary>The system's name (DNS-1123 label).</summary>
     public string SystemName { get; }
@@ -34,6 +35,11 @@ public sealed class SystemBuilder
     internal static string PubSubNameFor(string systemName) => $"{systemName}-pubsub";
 
     internal IReadOnlyList<Component> Components => _components;
+
+    /// <summary>The name a component declared as <paramref name="declaredName"/> carries in the model
+    /// and everything generated from it: qualified with the system's prefix when it declares one.</summary>
+    internal string QualifiedNameFor(string declaredName) =>
+        _componentPrefix is null ? declaredName : $"{_componentPrefix}-{declaredName}";
 
     /// <summary>The OTLP settings declared for this system, or null when none.</summary>
     internal OtlpSettings? OtlpDeclaration => _otlp?.Settings;
@@ -68,6 +74,37 @@ public sealed class SystemBuilder
     /// <param name="name">The component's name (DNS-1123 label).</param>
     public JobBuilder AddJob(string name) =>
         new(Register(new JobComponent(NameRules.RequireLabel(name, nameof(name)))));
+
+    /// <summary>
+    /// Qualifies every component's name with <paramref name="prefix"/>, so components keep short
+    /// names in the declaration while their identities stay unique across the systems sharing a
+    /// namespace. A component declared as <c>m3-extractor</c> with the prefix
+    /// <c>ecom-price-sync</c> is the component <c>ecom-price-sync-m3-extractor</c>: its Dapr app-id,
+    /// Kubernetes resource name, scopes, subscription resource, cursor store and internal queue all
+    /// carry the qualified name. The declared name stays the component's folder (the run backend's
+    /// folder convention) and its name in the local dashboard, and the model records it as
+    /// <see cref="ComponentModel.DeclaredName"/>. The system's name is the conventional prefix.
+    /// Applies to every component, whether added before or after the call. One prefix per system:
+    /// a second call throws rather than replace it.
+    /// </summary>
+    /// <param name="prefix">The prefix (DNS-1123 label), joined to each declared name with a hyphen.</param>
+    /// <returns>This builder.</returns>
+    /// <exception cref="ArgumentException">The prefix is not a valid DNS-1123 label.</exception>
+    /// <exception cref="InvalidOperationException">A prefix was already declared.</exception>
+    /// <remarks>A qualified name must still be a DNS-1123 label, at most 63 characters; a component
+    /// whose qualified name is longer fails <see cref="Build"/>.</remarks>
+    public SystemBuilder QualifyComponentsWith(string prefix)
+    {
+        var label = NameRules.RequireLabel(prefix, nameof(prefix));
+        if (_componentPrefix is not null)
+        {
+            throw new InvalidOperationException(
+                $"Components of system '{SystemName}' are already qualified with '{_componentPrefix}'.");
+        }
+
+        _componentPrefix = label;
+        return this;
+    }
 
     /// <summary>
     /// Declares the OTLP endpoint the whole system (every component and its Dapr sidecar)

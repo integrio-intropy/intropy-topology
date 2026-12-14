@@ -3,14 +3,19 @@ namespace Intropy.Topology.Aspire;
 /// <summary>
 /// Stages the effective Dapr resource set for one integration. Local resources are copied first;
 /// generated resources replace only an identical <c>(apiVersion, kind, metadata.name)</c> identity.
-/// A generated HTTP endpoint is staged only for a component named in its scopes.
+/// A generated HTTP endpoint is staged only for a component whose app-id is in its scopes.
 /// </summary>
 internal static class ComponentOverlay
 {
     /// <summary>Stages the component set and returns the staged directory.</summary>
-    public static string Stage(string appHostDirectory, string componentName, string generatedComponentsDir)
+    /// <param name="appHostDirectory">The SystemHost directory.</param>
+    /// <param name="localName">The component's folder name (<see cref="ProjectConvention.LocalName"/>),
+    /// which also names the staged directory.</param>
+    /// <param name="appId">The component's Dapr app-id, which generated resources are scoped to.</param>
+    /// <param name="generatedComponentsDir">The generated Dapr resources of the whole system.</param>
+    public static string Stage(string appHostDirectory, string localName, string appId, string generatedComponentsDir)
     {
-        var stagedDir = Path.Combine(appHostDirectory, "obj", "dapr-components", componentName);
+        var stagedDir = Path.Combine(appHostDirectory, "obj", "dapr-components", localName);
         if (Directory.Exists(stagedDir))
         {
             Directory.Delete(stagedDir, recursive: true);
@@ -18,8 +23,8 @@ internal static class ComponentOverlay
 
         Directory.CreateDirectory(stagedDir);
         var stagedByName = new Dictionary<string, StagedResource>(StringComparer.Ordinal);
-        CopyResources(ProjectConvention.LocalComponentsDir(appHostDirectory, componentName), stagedDir, stagedByName, componentName, generated: false);
-        CopyResources(generatedComponentsDir, stagedDir, stagedByName, componentName, generated: true);
+        CopyResources(ProjectConvention.LocalComponentsDir(appHostDirectory, localName), stagedDir, stagedByName, appId, generated: false);
+        CopyResources(generatedComponentsDir, stagedDir, stagedByName, appId, generated: true);
         return stagedDir;
     }
 
