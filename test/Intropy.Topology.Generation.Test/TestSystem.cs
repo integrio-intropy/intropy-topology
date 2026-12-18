@@ -11,7 +11,11 @@ public sealed record FulfillmentOrder(string OrderNumber);
 public sealed class OrderSystem : ISystemDefinition
 {
     public static readonly MessageRef<RawOrder> Raw = MessageRef<RawOrder>.Define("order-raw", pubSub: "pubsub-a");
-    public static readonly MessageRef<FulfillmentOrder> Fulfillment = MessageRef<FulfillmentOrder>.Define("order-fulfillment", pubSub: "pubsub-b");
+    /// <summary>The registry schema version <see cref="Fulfillment"/> is pinned to.</summary>
+    public const string FulfillmentSchema = "/schemagroups/io.example.orders/schemas/order-fulfillment/versions/3";
+
+    public static readonly MessageRef<FulfillmentOrder> Fulfillment =
+        MessageRef<FulfillmentOrder>.Define("order-fulfillment", pubSub: "pubsub-b").WithSchema(FulfillmentSchema);
     public static readonly PortRef Webshop = PortRef.Define("webshop");
     public static readonly PortRef Erp = PortRef.Define("erp");
 

@@ -28,6 +28,12 @@ public abstract record MessageRef
     /// <summary>The payload contract type transported by the message.</summary>
     public abstract Type ContractType { get; }
 
+    /// <summary>The registry schema version the system pins for the message, as a root-relative
+    /// xRegistry xid (<c>/schemagroups/&lt;group&gt;/schemas/&lt;schema&gt;/versions/&lt;version&gt;</c>), or
+    /// null for a message the registry does not define. A message with a schema is a registry
+    /// message: the components on its other side may belong to another system.</summary>
+    public string? Schema { get; private protected init; }
+
     private protected MessageRef(string name, string? pubSubName, string topicName)
     {
         Name = NameRules.RequireSubdomain(name, nameof(name));
@@ -75,6 +81,20 @@ public sealed record MessageRef<T> : MessageRef
         [ConstantExpected] string? pubSub = null,
         [ConstantExpected] string? topic = null) =>
         new(name, pubSub, topic ?? name);
+
+    /// <summary>
+    /// Returns this message pinned to a registry schema version, which marks it as a registry
+    /// message. The pin is the version the system's contract type is built from, so the
+    /// materialized model names the contract its components were compiled against. The message
+    /// this is called on is left unchanged.
+    /// </summary>
+    /// <param name="schema">The schema version's root-relative xRegistry xid,
+    /// <c>/schemagroups/&lt;group&gt;/schemas/&lt;schema&gt;/versions/&lt;version&gt;</c>. A schema xid that
+    /// names no version is rejected: a pin names one immutable version.</param>
+    /// <returns>A message equal to this one except for its schema.</returns>
+    /// <exception cref="ArgumentException">The value is not a schema version xid.</exception>
+    public MessageRef<T> WithSchema([ConstantExpected] string schema) =>
+        this with { Schema = NameRules.RequireSchemaVersion(schema, nameof(schema)) };
 }
 
 /// <summary>

@@ -118,13 +118,16 @@ internal sealed class MissingRequiredEndpointRule : IModelRule
 /// Every published topic should have a subscriber. A message published into the
 /// system with no consumer is a broken contract, not a fan-out reserve — but the
 /// consumer may simply not exist yet, so the rule warns and local runs proceed.
-/// Deployment validation is where an unconsumed topic becomes an error.
+/// Deployment validation is where an unconsumed topic becomes an error. A topic that
+/// carries only registry messages is exempt: its subscribers may belong to another system,
+/// which this topology cannot see.
 /// </summary>
 internal sealed class UnconsumedTopicRule : IModelRule
 {
     public IEnumerable<TopologyDiagnostic> Evaluate(SystemTopology topology)
     {
-        foreach (var topic in topology.Topics.Where(t => t.Subscribers.Count == 0))
+        var registryMessages = RegistryMessages.NamesIn(topology);
+        foreach (var topic in topology.Topics.Where(t => t.Subscribers.Count == 0 && !RegistryMessages.AreAllOf(t, registryMessages)))
         {
             yield return new TopologyDiagnostic(
                 DiagnosticSeverity.Warning,
@@ -138,13 +141,15 @@ internal sealed class UnconsumedTopicRule : IModelRule
 /// Every subscribed topic should have a publisher. A subscription nothing publishes
 /// to will never receive a message — but the publisher may simply not exist yet,
 /// so the rule warns and local runs proceed. Deployment validation is where an
-/// unproduced topic becomes an error.
+/// unproduced topic becomes an error. A topic that carries only registry messages is
+/// exempt: its publisher may belong to another system, which this topology cannot see.
 /// </summary>
 internal sealed class UnproducedTopicRule : IModelRule
 {
     public IEnumerable<TopologyDiagnostic> Evaluate(SystemTopology topology)
     {
-        foreach (var topic in topology.Topics.Where(t => t.Publishers.Count == 0))
+        var registryMessages = RegistryMessages.NamesIn(topology);
+        foreach (var topic in topology.Topics.Where(t => t.Publishers.Count == 0 && !RegistryMessages.AreAllOf(t, registryMessages)))
         {
             yield return new TopologyDiagnostic(
                 DiagnosticSeverity.Warning,
@@ -152,4 +157,23 @@ internal sealed class UnproducedTopicRule : IModelRule
                 topic.TopicName);
         }
     }
+}
+
+/// <summary>
+/// The registry messages of a topology: the ones pinned to a schema version. Their other side
+/// may live in another system, so one-sidedness says nothing about them.
+/// </summary>
+file static class RegistryMessages
+{
+    public static HashSet<string> NamesIn(SystemTopology topology) =>
+        topology.MessageGroups
+            .SelectMany(group => group.Messages)
+            .Where(message => message.Schema is not null)
+            .Select(message => message.Name)
+            .ToHashSet(StringComparer.Ordinal);
+
+    // A topic that also carries a system-internal message keeps its warning: that message's
+    // missing side is this system's to declare.
+    public static bool AreAllOf(TopicResource topic, HashSet<string> registryMessages) =>
+        topic.Messages.Count > 0 && topic.Messages.All(registryMessages.Contains);
 }

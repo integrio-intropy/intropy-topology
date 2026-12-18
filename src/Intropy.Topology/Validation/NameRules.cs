@@ -77,6 +77,24 @@ internal static class NameRules
         return value;
     }
 
+    /// <summary>A registry schema version as a root-relative xRegistry xid:
+    /// <c>/schemagroups/&lt;group&gt;/schemas/&lt;schema&gt;/versions/&lt;version&gt;</c>, with no empty
+    /// segment and no whitespace. The shape is all that is checked; the registry is never read.</summary>
+    public static string RequireSchemaVersion(string value, string paramName)
+    {
+        ArgumentNullException.ThrowIfNull(value, paramName);
+        var segments = value.Split('/');
+        var wellFormed = segments is ["", "schemagroups", { Length: > 0 }, "schemas", { Length: > 0 }, "versions", { Length: > 0 }];
+        if (!wellFormed || value.Any(char.IsWhiteSpace))
+        {
+            throw new ArgumentException(
+                $"'{value}' is not a schema version xid: expected '/schemagroups/<group>/schemas/<schema>/versions/<version>'.",
+                paramName);
+        }
+
+        return value;
+    }
+
     private static bool IsLabelChunk(string value)
     {
         if (!char.IsAsciiLetterLower(value[0]) && !char.IsAsciiDigit(value[0]))

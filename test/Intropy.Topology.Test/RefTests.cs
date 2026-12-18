@@ -141,6 +141,57 @@ public class MessageRefTests
         // Assert
         Assert.NotEqual(first, second);
     }
+
+    [Fact]
+    public void Define_WithoutSchema_ShouldLeaveTheMessageUnpinned()
+    {
+        // Act
+        var message = MessageRef<RawEvent>.Define("raw-events");
+
+        // Assert
+        Assert.Null(message.Schema);
+    }
+
+    [Fact]
+    public void WithSchema_WithVersionXid_ShouldPinACopyAndLeaveTheOriginalUnpinned()
+    {
+        // Arrange
+        var unpinned = MessageRef<RawEvent>.Define("raw-events", pubSub: "test-pubsub", topic: "raw-topic");
+
+        // Act
+        var pinned = unpinned.WithSchema(TestMessages.ShippedSchema);
+
+        // Assert: the pin is the only difference
+        Assert.Equal(TestMessages.ShippedSchema, pinned.Schema);
+        Assert.Equal("raw-events", pinned.Name);
+        Assert.Equal("test-pubsub", pinned.PubSubName);
+        Assert.Equal("raw-topic", pinned.TopicName);
+        Assert.Equal(typeof(RawEvent), pinned.ContractType);
+        Assert.Null(unpinned.Schema);
+        Assert.NotEqual(unpinned, pinned);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("order-shipped")]
+    [InlineData("/schemagroups/io.example.orders/schemas/order-shipped")]
+    [InlineData("/schemagroups/io.example.orders/schemas/order-shipped/versions/")]
+    [InlineData("/schemagroups//schemas/order-shipped/versions/2")]
+    [InlineData("schemagroups/io.example.orders/schemas/order-shipped/versions/2")]
+    [InlineData("/messagegroups/io.example.orders/messages/shipped/versions/2")]
+    [InlineData("/schemagroups/io.example.orders/schemas/order-shipped/versions/2/extra")]
+    [InlineData("/schemagroups/io.example.orders/schemas/order shipped/versions/2")]
+    [InlineData("https://registry.example.com/schemagroups/io.example.orders/schemas/order-shipped/versions/2")]
+    public void WithSchema_WithAnythingButAVersionXid_ShouldThrowArgumentException(string schema)
+    {
+        // Arrange
+        var message = MessageRef<RawEvent>.Define("raw-events");
+
+        // Act & Assert: [ConstantExpected] suppressed to test the runtime guard
+#pragma warning disable CA1857
+        Assert.Throws<ArgumentException>(() => message.WithSchema(schema));
+#pragma warning restore CA1857
+    }
 }
 
 public class EndpointRefTests

@@ -51,6 +51,7 @@ internal static class TopologyMaterializer
                         {
                             Name = m.Key,
                             ContractTypeName = m.Value.ContractTypeName,
+                            Schema = m.Value.Schema,
                             Channel = new MessageChannel
                             {
                                 PubSubName = m.Value.PubSubName,
@@ -205,7 +206,7 @@ internal static class TopologyMaterializer
         return accumulator;
     }
 
-    // First-seen-wins on channel/contract conflicts: materialization never fails, and
+    // First-seen-wins on channel/contract/schema conflicts: materialization never fails, and
     // the declaration rules report the conflicts against the raw MessageRef usages.
     private static MessageAccumulator AccumulateMessage(
         Dictionary<string, MessageAccumulator> messages,
@@ -217,7 +218,8 @@ internal static class TopologyMaterializer
             accumulator = new MessageAccumulator(
                 message.ContractType.FullName ?? message.ContractType.Name,
                 message.PubSubName ?? systemPubSub,
-                message.TopicName);
+                message.TopicName,
+                message.Schema);
             messages[message.Name] = accumulator;
         }
 
@@ -247,11 +249,12 @@ internal static class TopologyMaterializer
         public SortedSet<string> Subscribers { get; } = new(StringComparer.Ordinal);
     }
 
-    private sealed class MessageAccumulator(string contractTypeName, string pubSubName, string topicName)
+    private sealed class MessageAccumulator(string contractTypeName, string pubSubName, string topicName, string? schema)
     {
         public string ContractTypeName { get; } = contractTypeName;
         public string PubSubName { get; } = pubSubName;
         public string TopicName { get; } = topicName;
+        public string? Schema { get; } = schema;
         public SortedSet<string> Publishers { get; } = new(StringComparer.Ordinal);
         public SortedSet<string> Subscribers { get; } = new(StringComparer.Ordinal);
     }

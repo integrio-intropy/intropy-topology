@@ -28,6 +28,7 @@ internal static class TopologyRules
     [
         new Rules.MessageChannelConflictRule(),
         new Rules.MessageContractConflictRule(),
+        new Rules.MessageSchemaConflictRule(),
         new Rules.PortKindConflictRule(),
     ];
 

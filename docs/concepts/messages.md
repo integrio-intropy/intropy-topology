@@ -40,6 +40,39 @@ These names describe the *inter-component* vocabulary. The one channel a compone
 
 The type parameter is the message's event contract. It flows into the materialized model as `ContractTypeName` (the type's full name) and pins both halves of the declaration: one message name carrying two different contract types is rejected at `Build()`. A channel may carry several messages, each with its own contract — a consumer handles the ones it needs (see [Subscriptions](subscriptions.md)).
 
+## Registry messages
+
+A message the registry defines is used across systems, and its contract is a schema version in
+the registry rather than a type one system owns. The system pins one version, and its contract
+type is built from that version. `WithSchema` records the pin on the declaration:
+
+```csharp
+public static class Messages
+{
+    /// <summary>Order-shipped messages, pinned to version 2 of the registry schema.</summary>
+    public static readonly MessageRef<OrderShipped> OrderShipped =
+        MessageRef<OrderShipped>.Define("io.example.orders.shipped")
+            .WithSchema("/schemagroups/io.example.orders/schemas/order-shipped/versions/2");
+}
+```
+
+The value is the schema version's root-relative xRegistry xid. It must name a version: a pin is
+one immutable version, never "the latest". Only the shape is checked, at the call; the topology
+never reads the registry. `WithSchema` returns a new message and leaves the one it is called on
+unchanged.
+
+A pin changes two things:
+
+- **The materialized message carries it** as `Schema`, and the graph record as `schema`, so a
+  reader of the graph knows which contract a system's components were built against without the
+  workspace beside it.
+- **The one-sided topic warnings skip it.** The publisher or the subscribers of a registry
+  message may belong to another system. A topic that carries only registry messages is not
+  reported as unpublished or unsubscribed; a topic that also carries a message without a pin is.
+
+The pin is not typed by hand. `intropy sys update` writes it from the system's contracts lock,
+which is where a system's pins are decided. See [ADR 0017](../decisions/0017-registry-messages-carry-their-schema-pin.md).
+
 ## Materialized messages and topics
 
 At `Build()`, each used message folds into a `MessageResource` with both sides of the edge precomputed, grouped under one `MessageGroupResource` named after the system:
@@ -49,6 +82,7 @@ public sealed record MessageResource
 {
     public required string Name { get; init; }
     public required string ContractTypeName { get; init; }
+    public string? Schema { get; init; }            // null unless pinned; omitted when serialized
     public required MessageChannel Channel { get; init; }
     public required IReadOnlyList<string> Publishers { get; init; }
     public required IReadOnlyList<string> Subscribers { get; init; }
@@ -74,4 +108,4 @@ public sealed record TopicResource
 
 - [Components](components.md) — `Publishes` and `Subscribes` per block kind
 - [Materialization](materialization.md) — how usage folds into resources
-- [Validation](validation.md) — message completeness warnings, channel and contract conflicts, and name collisions
+- [Validation](validation.md) — message completeness warnings, channel, contract and schema conflicts, and name collisions

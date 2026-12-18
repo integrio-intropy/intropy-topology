@@ -285,6 +285,7 @@ public static class IntropyGenerate
     private sealed record GraphMessage(
         string Name,
         string Contract,
+        string? Schema,
         GraphMessageChannel Channel,
         IReadOnlyList<string>? Publishers,
         IReadOnlyList<string>? Subscribers)
@@ -292,6 +293,7 @@ public static class IntropyGenerate
         public static GraphMessage From(MessageResource message) => new(
             message.Name,
             message.ContractTypeName,
+            message.Schema,
             GraphMessageChannel.From(message.Channel),
             Optional(message.Publishers),
             Optional(message.Subscribers));

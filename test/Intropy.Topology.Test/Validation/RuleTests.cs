@@ -394,6 +394,134 @@ public class MessageContractConflictRuleTests
     }
 }
 
+public class MessageSchemaConflictRuleTests
+{
+    private const string OtherVersion = "/schemagroups/io.example.orders/schemas/order-shipped/versions/3";
+
+    [Fact]
+    public void Validate_WithSameMessageUnderTwoSchemaVersions_ShouldReportError()
+    {
+        // Arrange: one message identity pinned to two versions
+        var s = SystemBuilder.Create("test-system");
+        s.AddExtractor("first")
+            .Publishes(MessageRef<ShippedEvent>.Define("shared", pubSub: "test-pubsub").WithSchema(TestMessages.ShippedSchema));
+        s.AddLoader("second")
+            .Subscribes(MessageRef<ShippedEvent>.Define("shared", pubSub: "test-pubsub").WithSchema(OtherVersion));
+
+        // Act
+        var diagnostic = Assert.Single(s.DeclarationDiagnosticsFor<MessageSchemaConflictRule>());
+
+        // Assert
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Equal("shared", diagnostic.Target);
+        Assert.Contains(TestMessages.ShippedSchema, diagnostic.Message);
+        Assert.Contains(OtherVersion, diagnostic.Message);
+    }
+
+    [Fact]
+    public void Validate_WithSameMessagePinnedAndUnpinned_ShouldReportError()
+    {
+        // Arrange: the same identity declared once as a registry message and once without a pin
+        var s = SystemBuilder.Create("test-system");
+        s.AddExtractor("first")
+            .Publishes(MessageRef<ShippedEvent>.Define("shared", pubSub: "test-pubsub").WithSchema(TestMessages.ShippedSchema));
+        s.AddLoader("second")
+            .Subscribes(MessageRef<ShippedEvent>.Define("shared", pubSub: "test-pubsub"));
+
+        // Act
+        var diagnostic = Assert.Single(s.DeclarationDiagnosticsFor<MessageSchemaConflictRule>());
+
+        // Assert
+        Assert.Equal("shared", diagnostic.Target);
+        Assert.Contains("no schema", diagnostic.Message);
+    }
+
+    [Fact]
+    public void Validate_WithOnePinSharedByBothSides_ShouldNotReport()
+    {
+        // Arrange
+        var s = SystemBuilder.Create("test-system");
+        s.AddExtractor("first").Publishes(TestMessages.Shipped);
+        s.AddLoader("second").Subscribes(TestMessages.Shipped);
+
+        // Act & Assert
+        Assert.Empty(s.DeclarationDiagnosticsFor<MessageSchemaConflictRule>());
+    }
+}
+
+public class OneSidedTopicRuleTests
+{
+    [Fact]
+    public void Validate_WithSubscribedTopicNothingPublishes_ShouldWarn()
+    {
+        // Arrange
+        var s = SystemBuilder.Create("test-system");
+        s.AddLoader("sink").Subscribes(TestMessages.Raw);
+
+        // Act
+        var diagnostic = Assert.Single(s.DiagnosticsFor<UnproducedTopicRule>());
+
+        // Assert
+        Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Equal("raw-events", diagnostic.Target);
+    }
+
+    [Fact]
+    public void Validate_WithPublishedTopicNothingSubscribes_ShouldWarn()
+    {
+        // Arrange
+        var s = SystemBuilder.Create("test-system");
+        s.AddExtractor("source").Publishes(TestMessages.Raw);
+
+        // Act
+        var diagnostic = Assert.Single(s.DiagnosticsFor<UnconsumedTopicRule>());
+
+        // Assert
+        Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Equal("raw-events", diagnostic.Target);
+    }
+
+    [Fact]
+    public void Validate_WithSubscribedRegistryMessageNothingPublishes_ShouldNotWarn()
+    {
+        // Arrange: the publisher of a registry message may belong to another system
+        var s = SystemBuilder.Create("test-system");
+        s.AddLoader("sink").Subscribes(TestMessages.Shipped);
+
+        // Act & Assert
+        Assert.Empty(s.DiagnosticsFor<UnproducedTopicRule>());
+    }
+
+    [Fact]
+    public void Validate_WithPublishedRegistryMessageNothingSubscribes_ShouldNotWarn()
+    {
+        // Arrange: the subscribers of a registry message may belong to another system
+        var s = SystemBuilder.Create("test-system");
+        s.AddExtractor("source").Publishes(TestMessages.Shipped);
+
+        // Act & Assert
+        Assert.Empty(s.DiagnosticsFor<UnconsumedTopicRule>());
+    }
+
+    [Fact]
+    public void Validate_WithRegistryAndInternalMessageOnOneUnproducedTopic_ShouldStillWarn()
+    {
+        // Arrange: the topic also carries a system-internal message, whose publisher is this
+        // system's to declare
+        var s = SystemBuilder.Create("test-system");
+        s.AddLoader("sink").Subscribes(
+            MessageRef<ShippedEvent>.Define("io.example.orders.shipped", pubSub: "test-pubsub", topic: "orders")
+                .WithSchema(TestMessages.ShippedSchema),
+            configure: sub => sub.AlsoHandles(MessageRef<RawEvent>.Define("internal-note", pubSub: "test-pubsub", topic: "orders")));
+
+        // Act
+        var diagnostic = Assert.Single(s.DiagnosticsFor<UnproducedTopicRule>());
+
+        // Assert
+        Assert.Equal("orders", diagnostic.Target);
+    }
+}
+
 public class PubSubPortNameCollisionRuleTests
 {
     [Fact]

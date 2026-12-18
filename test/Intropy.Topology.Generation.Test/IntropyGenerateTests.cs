@@ -87,6 +87,21 @@ public class IntropyGenerateTests
     }
 
     [Fact]
+    public void Run_Graph_ShouldEmitTheSchemaOfAPinnedMessageOnly()
+    {
+        // Act
+        var (_, output, _) = Capture(() => IntropyGenerate.Run(s_assembly, ["graph"]));
+        using var json = JsonDocument.Parse(output);
+        var messages = Assert.Single(json.RootElement.GetProperty("messagegroups").EnumerateArray())
+            .GetProperty("messages").EnumerateArray()
+            .ToDictionary(message => message.GetProperty("name").GetString()!);
+
+        // Assert — a registry message names its pinned version; an internal one has no schema key
+        Assert.Equal(OrderSystem.FulfillmentSchema, messages["order-fulfillment"].GetProperty("schema").GetString());
+        Assert.False(messages["order-raw"].TryGetProperty("schema", out _));
+    }
+
+    [Fact]
     public void Run_Graph_ShouldEmitEachSubscriptionsRoutesAndDefault()
     {
         // Act

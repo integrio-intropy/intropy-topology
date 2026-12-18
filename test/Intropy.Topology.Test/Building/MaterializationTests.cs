@@ -61,6 +61,25 @@ public class MaterializationTests
         Assert.Equal("raw-events", message.Channel.TopicName);
         Assert.Equal(["extractor"], message.Publishers);
         Assert.Equal(["sink"], message.Subscribers);
+        Assert.Null(message.Schema);
+    }
+
+    [Fact]
+    public void Build_WithPinnedMessage_ShouldMaterializeItsSchema()
+    {
+        // Arrange: a registry message another system publishes
+        var s = SystemBuilder.Create("test-system");
+        s.AddLoader("sink").Subscribes(TestMessages.Shipped);
+
+        // Act
+        var topology = s.Build();
+
+        // Assert
+        var message = Assert.Single(Assert.Single(topology.MessageGroups).Messages);
+        Assert.Equal("io.example.orders.shipped", message.Name);
+        Assert.Equal(TestMessages.ShippedSchema, message.Schema);
+        Assert.Empty(message.Publishers);
+        Assert.Equal(["sink"], message.Subscribers);
     }
 
     [Fact]

@@ -119,6 +119,36 @@ internal sealed class MessageContractConflictRule : IDeclarationRule
     }
 }
 
+/// <summary>
+/// One message identity must not be pinned to two schema versions, nor pinned in one
+/// declaration and left unpinned in another. Materialization is first-seen-wins on the
+/// schema, so the conflict is visible only in the raw <see cref="MessageRef"/> declarations.
+/// </summary>
+internal sealed class MessageSchemaConflictRule : IDeclarationRule
+{
+    public IEnumerable<TopologyDiagnostic> Evaluate(SystemBuilder builder)
+    {
+        var usages = builder.Components.SelectMany(MessageDeclarationUsages.Of);
+
+        var conflicts = usages
+            .GroupBy(m => m.Name, StringComparer.Ordinal)
+            .Where(g => g.Select(m => m.Schema).Distinct().Count() > 1);
+
+        foreach (var group in conflicts)
+        {
+            var schemas = string.Join(
+                ", ",
+                group.Select(m => m.Schema is null ? "no schema" : $"'{m.Schema}'")
+                    .Distinct()
+                    .Order(StringComparer.Ordinal));
+            yield return new TopologyDiagnostic(
+                DiagnosticSeverity.Error,
+                $"The message '{group.Key}' is declared with conflicting schema versions: {schemas}.",
+                group.Key);
+        }
+    }
+}
+
 /// <summary>The raw <see cref="MessageRef"/> declarations of one component, publish side first.</summary>
 file static class MessageDeclarationUsages
 {

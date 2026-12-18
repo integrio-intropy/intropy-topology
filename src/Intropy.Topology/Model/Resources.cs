@@ -53,6 +53,12 @@ public sealed record MessageResource
     /// <summary>Full name of the payload contract type transported by the message.</summary>
     public required string ContractTypeName { get; init; }
 
+    /// <summary>The registry schema version the system pins for the message, as a root-relative
+    /// xRegistry xid; null for a message the registry does not define. Omitted when serializing a
+    /// message without one, so the models of systems without registry messages serialize unchanged.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Schema { get; init; }
+
     /// <summary>The transport channel the message flows over.</summary>
     public required MessageChannel Channel { get; init; }
 

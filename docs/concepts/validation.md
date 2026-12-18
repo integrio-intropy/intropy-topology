@@ -53,11 +53,12 @@ Some semantic invariants are knowable at the exact line where the mistake is mad
 | Error | A system must declare at least one component |
 | Error | One message name must not resolve to two different channels |
 | Error | One message name must not carry two different event contract types |
+| Error | One message name must not be pinned to two schema versions, nor pinned in one declaration and unpinned in another |
 | Error | Extractors must publish (a loader's destination may stay a private local component) |
 | Error | A loader subscribes to a channel (a loader that never subscribes is an error) |
 | Error | Transactional integrations must declare at least one `From` and one `To` port |
-| Warning | A published topic has no subscriber |
-| Warning | A subscribed topic has no publisher |
+| Warning | A published topic has no subscriber (unless it carries only registry messages) |
+| Warning | A subscribed topic has no publisher (unless it carries only registry messages) |
 | Warning | A subscription dead-lettering by default leaves some of the channel's messages unhandled for that component |
 | Warning | A component with no edges (no subscriptions, publishes, or ports) is likely unfinished |
 | Error | A pubsub name must not equal a port's derived Dapr component name |
