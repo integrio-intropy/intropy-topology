@@ -15,6 +15,8 @@
     <PackageReference Include="CommunityToolkit.Aspire.Hosting.Dapr" />
     <!-- Keep the toolkit's transitive serializer on its patched 2.5 release. -->
     <PackageReference Include="MessagePack" />
+    <!-- Keep Aspire's transitive YAML parser on its patched release (GHSA-r5w3-c3gf-w53h). -->
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
 </Project>
