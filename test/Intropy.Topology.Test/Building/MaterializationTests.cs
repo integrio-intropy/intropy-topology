@@ -77,7 +77,7 @@ public class MaterializationTests
         // Assert
         var message = Assert.Single(Assert.Single(topology.MessageGroups).Messages);
         Assert.Equal("io.example.orders.shipped", message.Name);
-        Assert.Equal(TestMessages.ShippedSchema, message.Schema);
+        Assert.Equal(TestMessages.ShippedSchemaXid, message.Schema);
         Assert.Empty(message.Publishers);
         Assert.Equal(["sink"], message.Subscribers);
     }

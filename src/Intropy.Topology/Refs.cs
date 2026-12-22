@@ -88,13 +88,29 @@ public sealed record MessageRef<T> : MessageRef
     /// materialized model names the contract its components were compiled against. The message
     /// this is called on is left unchanged.
     /// </summary>
-    /// <param name="schema">The schema version's root-relative xRegistry xid,
-    /// <c>/schemagroups/&lt;group&gt;/schemas/&lt;schema&gt;/versions/&lt;version&gt;</c>. A schema xid that
-    /// names no version is rejected: a pin names one immutable version.</param>
-    /// <returns>A message equal to this one except for its schema.</returns>
-    /// <exception cref="ArgumentException">The value is not a schema version xid.</exception>
-    public MessageRef<T> WithSchema([ConstantExpected] string schema) =>
-        this with { Schema = NameRules.RequireSchemaVersion(schema, nameof(schema)) };
+    /// <param name="schemaGroup">The xRegistry schema group the schema belongs to,
+    /// e.g. <c>io.example.orders</c>.</param>
+    /// <param name="schema">The schema's name within the group, e.g. <c>order-shipped</c>.</param>
+    /// <param name="version">The schema version pinned, e.g. <c>2</c>. A pin names one immutable
+    /// version, never "the latest"; a version identifier need not be numeric.</param>
+    /// <returns>A message equal to this one except for its schema, which is the composed
+    /// root-relative xRegistry xid
+    /// <c>/schemagroups/&lt;schemaGroup&gt;/schemas/&lt;schema&gt;/versions/&lt;version&gt;</c>.</returns>
+    /// <exception cref="ArgumentException">A part is empty, contains whitespace, or contains
+    /// a path separator.</exception>
+    public MessageRef<T> WithSchemaVersion(
+        [ConstantExpected] string schemaGroup,
+        [ConstantExpected] string schema,
+        [ConstantExpected] string version)
+    {
+        NameRules.RequireSchemaVersionPart(schemaGroup, nameof(schemaGroup));
+        NameRules.RequireSchemaVersionPart(schema, nameof(schema));
+        NameRules.RequireSchemaVersionPart(version, nameof(version));
+        return this with
+        {
+            Schema = $"/schemagroups/{schemaGroup}/schemas/{schema}/versions/{version}",
+        };
+    }
 }
 
 /// <summary>

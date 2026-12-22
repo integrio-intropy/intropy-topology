@@ -30,8 +30,10 @@ warns against.
 
 ## Decision
 
-- **A message may carry a pin: `MessageRef<T>.WithSchema(xid)`.** The value is the schema
-  version's root-relative xRegistry xid. A message with a pin is a registry message.
+- **A message may carry a pin: `MessageRef<T>.WithSchemaVersion(schemaGroup, schema, version)`.**
+  The parts compose into the schema version's root-relative xRegistry xid,
+  `/schemagroups/<group>/schemas/<schema>/versions/<version>`. A message with a pin is a registry
+  message.
 - **The pin is written by tooling, never by hand.** `intropy sys update` renders it into the
   SystemHost from the lock file, and reports a declaration whose pin has fallen behind. This is
   what makes the repetition acceptable under 0010: the fact has one home, the lock file, and the

@@ -44,7 +44,7 @@ The type parameter is the message's event contract. It flows into the materializ
 
 A message the registry defines is used across systems, and its contract is a schema version in
 the registry rather than a type one system owns. The system pins one version, and its contract
-type is built from that version. `WithSchema` records the pin on the declaration:
+type is built from that version. `WithSchemaVersion` records the pin on the declaration:
 
 ```csharp
 public static class Messages
@@ -52,14 +52,16 @@ public static class Messages
     /// <summary>Order-shipped messages, pinned to version 2 of the registry schema.</summary>
     public static readonly MessageRef<OrderShipped> OrderShipped =
         MessageRef<OrderShipped>.Define("io.example.orders.shipped")
-            .WithSchema("/schemagroups/io.example.orders/schemas/order-shipped/versions/2");
+            .WithSchemaVersion("io.example.orders", "order-shipped", "2");
 }
 ```
 
-The value is the schema version's root-relative xRegistry xid. It must name a version: a pin is
-one immutable version, never "the latest". Only the shape is checked, at the call; the topology
-never reads the registry. `WithSchema` returns a new message and leaves the one it is called on
-unchanged.
+The parts compose into the schema version's root-relative xRegistry xid,
+`/schemagroups/io.example.orders/schemas/order-shipped/versions/2`, which is what the pin
+materializes as. The version is one immutable version, never "the latest"; an xRegistry version
+identifier need not be numeric. Only the parts' shape is checked, at the call; the topology
+never reads the registry. `WithSchemaVersion` returns a new message and leaves the one it is
+called on unchanged.
 
 A pin changes two things:
 

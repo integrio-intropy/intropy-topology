@@ -404,9 +404,9 @@ public class MessageSchemaConflictRuleTests
         // Arrange: one message identity pinned to two versions
         var s = SystemBuilder.Create("test-system");
         s.AddExtractor("first")
-            .Publishes(MessageRef<ShippedEvent>.Define("shared", pubSub: "test-pubsub").WithSchema(TestMessages.ShippedSchema));
+            .Publishes(MessageRef<ShippedEvent>.Define("shared", pubSub: "test-pubsub").WithSchemaVersion(TestMessages.ShippedSchemaGroup, TestMessages.ShippedSchemaName, TestMessages.ShippedSchemaVersion));
         s.AddLoader("second")
-            .Subscribes(MessageRef<ShippedEvent>.Define("shared", pubSub: "test-pubsub").WithSchema(OtherVersion));
+            .Subscribes(MessageRef<ShippedEvent>.Define("shared", pubSub: "test-pubsub").WithSchemaVersion(TestMessages.ShippedSchemaGroup, TestMessages.ShippedSchemaName, "3"));
 
         // Act
         var diagnostic = Assert.Single(s.DeclarationDiagnosticsFor<MessageSchemaConflictRule>());
@@ -414,7 +414,7 @@ public class MessageSchemaConflictRuleTests
         // Assert
         Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
         Assert.Equal("shared", diagnostic.Target);
-        Assert.Contains(TestMessages.ShippedSchema, diagnostic.Message);
+        Assert.Contains(TestMessages.ShippedSchemaXid, diagnostic.Message);
         Assert.Contains(OtherVersion, diagnostic.Message);
     }
 
@@ -424,7 +424,7 @@ public class MessageSchemaConflictRuleTests
         // Arrange: the same identity declared once as a registry message and once without a pin
         var s = SystemBuilder.Create("test-system");
         s.AddExtractor("first")
-            .Publishes(MessageRef<ShippedEvent>.Define("shared", pubSub: "test-pubsub").WithSchema(TestMessages.ShippedSchema));
+            .Publishes(MessageRef<ShippedEvent>.Define("shared", pubSub: "test-pubsub").WithSchemaVersion(TestMessages.ShippedSchemaGroup, TestMessages.ShippedSchemaName, TestMessages.ShippedSchemaVersion));
         s.AddLoader("second")
             .Subscribes(MessageRef<ShippedEvent>.Define("shared", pubSub: "test-pubsub"));
 
@@ -511,7 +511,7 @@ public class OneSidedTopicRuleTests
         var s = SystemBuilder.Create("test-system");
         s.AddLoader("sink").Subscribes(
             MessageRef<ShippedEvent>.Define("io.example.orders.shipped", pubSub: "test-pubsub", topic: "orders")
-                .WithSchema(TestMessages.ShippedSchema),
+                .WithSchemaVersion(TestMessages.ShippedSchemaGroup, TestMessages.ShippedSchemaName, TestMessages.ShippedSchemaVersion),
             configure: sub => sub.AlsoHandles(MessageRef<RawEvent>.Define("internal-note", pubSub: "test-pubsub", topic: "orders")));
 
         // Act

@@ -77,18 +77,17 @@ internal static class NameRules
         return value;
     }
 
-    /// <summary>A registry schema version as a root-relative xRegistry xid:
-    /// <c>/schemagroups/&lt;group&gt;/schemas/&lt;schema&gt;/versions/&lt;version&gt;</c>, with no empty
-    /// segment and no whitespace. The shape is all that is checked; the registry is never read.</summary>
-    public static string RequireSchemaVersion(string value, string paramName)
+    /// <summary>One part of a registry schema version xid — the schema group, the schema, or the
+    /// version: non-empty, with no whitespace and no path separator. The parts are composed into
+    /// the full xid, so the caller never supplies one. The shape is all that is checked; the
+    /// registry is never read.</summary>
+    public static string RequireSchemaVersionPart(string value, string paramName)
     {
         ArgumentNullException.ThrowIfNull(value, paramName);
-        var segments = value.Split('/');
-        var wellFormed = segments is ["", "schemagroups", { Length: > 0 }, "schemas", { Length: > 0 }, "versions", { Length: > 0 }];
-        if (!wellFormed || value.Any(char.IsWhiteSpace))
+        if (value.Length == 0 || value.Contains('/', StringComparison.Ordinal) || value.Any(char.IsWhiteSpace))
         {
             throw new ArgumentException(
-                $"'{value}' is not a schema version xid: expected '/schemagroups/<group>/schemas/<schema>/versions/<version>'.",
+                $"'{value}' is not a valid {paramName}: must be non-empty, with no whitespace and no '/'.",
                 paramName);
         }
 

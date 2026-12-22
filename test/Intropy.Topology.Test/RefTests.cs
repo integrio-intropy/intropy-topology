@@ -153,16 +153,17 @@ public class MessageRefTests
     }
 
     [Fact]
-    public void WithSchema_WithVersionXid_ShouldPinACopyAndLeaveTheOriginalUnpinned()
+    public void WithSchemaVersion_WithParts_ShouldPinACopyWithTheComposedXidAndLeaveTheOriginalUnpinned()
     {
         // Arrange
         var unpinned = MessageRef<RawEvent>.Define("raw-events", pubSub: "test-pubsub", topic: "raw-topic");
 
         // Act
-        var pinned = unpinned.WithSchema(TestMessages.ShippedSchema);
+        var pinned = unpinned.WithSchemaVersion(
+            TestMessages.ShippedSchemaGroup, TestMessages.ShippedSchemaName, TestMessages.ShippedSchemaVersion);
 
-        // Assert: the pin is the only difference
-        Assert.Equal(TestMessages.ShippedSchema, pinned.Schema);
+        // Assert: the pin is the composed xid and the only difference
+        Assert.Equal(TestMessages.ShippedSchemaXid, pinned.Schema);
         Assert.Equal("raw-events", pinned.Name);
         Assert.Equal("test-pubsub", pinned.PubSubName);
         Assert.Equal("raw-topic", pinned.TopicName);
@@ -171,26 +172,43 @@ public class MessageRefTests
         Assert.NotEqual(unpinned, pinned);
     }
 
+    [Fact]
+    public void WithSchemaVersion_WithANonNumericVersion_ShouldPinThatVersion()
+    {
+        // Act: an xRegistry version identifier need not be numeric
+        var pinned = MessageRef<RawEvent>.Define("raw-events").WithSchemaVersion("io.example.orders", "order-shipped", "2024-11-01-alpha");
+
+        // Assert
+        Assert.Equal("/schemagroups/io.example.orders/schemas/order-shipped/versions/2024-11-01-alpha", pinned.Schema);
+    }
+
     [Theory]
     [InlineData("")]
-    [InlineData("order-shipped")]
-    [InlineData("/schemagroups/io.example.orders/schemas/order-shipped")]
-    [InlineData("/schemagroups/io.example.orders/schemas/order-shipped/versions/")]
-    [InlineData("/schemagroups//schemas/order-shipped/versions/2")]
-    [InlineData("schemagroups/io.example.orders/schemas/order-shipped/versions/2")]
-    [InlineData("/messagegroups/io.example.orders/messages/shipped/versions/2")]
-    [InlineData("/schemagroups/io.example.orders/schemas/order-shipped/versions/2/extra")]
-    [InlineData("/schemagroups/io.example.orders/schemas/order shipped/versions/2")]
-    [InlineData("https://registry.example.com/schemagroups/io.example.orders/schemas/order-shipped/versions/2")]
-    public void WithSchema_WithAnythingButAVersionXid_ShouldThrowArgumentException(string schema)
+    [InlineData("io example.orders")]
+    [InlineData("io.example.orders/schemas")]
+    public void WithSchemaVersion_WithAnythingButAPart_ShouldThrowArgumentException(string part)
     {
         // Arrange
         var message = MessageRef<RawEvent>.Define("raw-events");
 
         // Act & Assert: [ConstantExpected] suppressed to test the runtime guard
 #pragma warning disable CA1857
-        Assert.Throws<ArgumentException>(() => message.WithSchema(schema));
+        Assert.Throws<ArgumentException>(() => message.WithSchemaVersion(part, "order-shipped", "2"));
+        Assert.Throws<ArgumentException>(() => message.WithSchemaVersion("io.example.orders", part, "2"));
+        Assert.Throws<ArgumentException>(() => message.WithSchemaVersion("io.example.orders", "order-shipped", part));
 #pragma warning restore CA1857
+    }
+
+    [Fact]
+    public void WithSchemaVersion_WithANullPart_ShouldThrowArgumentNullException()
+    {
+        // Arrange
+        var message = MessageRef<RawEvent>.Define("raw-events");
+
+        // Act & Assert
+        Assert.Throws<ArgumentNullException>(() => message.WithSchemaVersion(null!, "order-shipped", "2"));
+        Assert.Throws<ArgumentNullException>(() => message.WithSchemaVersion("io.example.orders", null!, "2"));
+        Assert.Throws<ArgumentNullException>(() => message.WithSchemaVersion("io.example.orders", "order-shipped", null!));
     }
 }
 

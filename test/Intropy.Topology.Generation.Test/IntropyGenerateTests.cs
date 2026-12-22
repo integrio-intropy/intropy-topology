@@ -97,7 +97,7 @@ public class IntropyGenerateTests
             .ToDictionary(message => message.GetProperty("name").GetString()!);
 
         // Assert — a registry message names its pinned version; an internal one has no schema key
-        Assert.Equal(OrderSystem.FulfillmentSchema, messages["order-fulfillment"].GetProperty("schema").GetString());
+        Assert.Equal(OrderSystem.FulfillmentSchemaXid, messages["order-fulfillment"].GetProperty("schema").GetString());
         Assert.False(messages["order-raw"].TryGetProperty("schema", out _));
     }
 
