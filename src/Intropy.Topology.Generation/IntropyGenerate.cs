@@ -246,14 +246,17 @@ public static class IntropyGenerate
     private sealed record GraphTopic(
         [property: JsonPropertyName("pubsub")] string PubSub,
         string Topic,
+        string? Ownership,
         IReadOnlyList<string>? Messages,
         IReadOnlyList<string>? Publishers,
         IReadOnlyList<string>? Subscribers)
     {
         // No contract: a topic can carry several messages; each one's contract is in messagegroups.
+        // Ownership appears only for an external topic, so graphs of systems without one are unchanged.
         public static GraphTopic From(TopicResource topic) => new(
             topic.PubSubName,
             topic.TopicName,
+            topic.Ownership is TopicOwnership.External ? "external" : null,
             Optional(topic.Messages),
             Optional(topic.Publishers),
             Optional(topic.Subscribers));

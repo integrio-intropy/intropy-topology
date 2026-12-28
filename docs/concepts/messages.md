@@ -63,7 +63,7 @@ identifier need not be numeric. Only the parts' shape is checked, at the call; t
 never reads the registry. `WithSchemaVersion` returns a new message and leaves the one it is
 called on unchanged.
 
-A pin changes two things:
+A pin changes three things:
 
 - **The materialized message carries it** as `Schema`, and the graph record as `schema`, so a
   reader of the graph knows which contract a system's components were built against without the
@@ -71,6 +71,9 @@ A pin changes two things:
 - **The one-sided topic warnings skip it.** The publisher or the subscribers of a registry
   message may belong to another system. A topic that carries only registry messages is not
   reported as unpublished or unsubscribed; a topic that also carries a message without a pin is.
+- **A topic the system only subscribes to is external.** When every message on it is a registry
+  message and no component publishes to it, the topic belongs to another system. See
+  [Topic ownership](#topic-ownership).
 
 The pin is not typed by hand. `intropy sys update` writes it from the system's contracts lock,
 which is where a system's pins are decided. See [ADR 0017](../decisions/0017-registry-messages-carry-their-schema-pin.md).
@@ -98,13 +101,30 @@ public sealed record TopicResource
 {
     public required string PubSubName { get; init; }
     public required string TopicName { get; init; }
-    public required string ContractTypeName { get; init; }
+    public IReadOnlyList<string> Messages { get; init; }
+    public TopicOwnership Ownership { get; init; }  // omitted when serialized, unless External
     public required IReadOnlyList<string> Publishers { get; init; }
     public required IReadOnlyList<string> Subscribers { get; init; }
 }
 ```
 
 `Publishers` and `Subscribers` feed the generated Dapr pubsub component's `scopes`.
+
+## Topic ownership
+
+A topic is owned by the system that publishes to it. `Build()` derives the ownership; it is never
+declared:
+
+| In this system | `Ownership` |
+|---|---|
+| A component publishes to the topic | `Owned` |
+| Only subscribers, every message pinned | `External` |
+| Only subscribers, any message without a pin | `Owned`, with the unpublished-topic warning |
+
+The graph record's topic carries `"ownership": "external"` for an external topic and no
+`ownership` for an owned one. It does not name the owner: that is a fact of another system. The
+owner is responsible for the topic's name and contents; nothing here creates the topic on the
+broker. See [ADR 0018](../decisions/0018-topics-have-one-owning-system.md).
 
 ## Related
 

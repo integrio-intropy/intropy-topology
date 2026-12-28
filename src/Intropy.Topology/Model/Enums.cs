@@ -33,6 +33,20 @@ public enum UnhandledMessages
     Ignore,
 }
 
+/// <summary>Whether a system owns a topic it uses. The owner is responsible for the topic's name and
+/// contents; ownership does not say who creates the topic on the broker.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<TopicOwnership>))]
+public enum TopicOwnership
+{
+    /// <summary>The topic is this system's (the default): a component publishes to it, or it carries a
+    /// message the registry does not define.</summary>
+    Owned,
+
+    /// <summary>The topic is another system's: this one only subscribes to it, and every message this
+    /// system declares on it is a registry message.</summary>
+    External,
+}
+
 /// <summary>The direction a component uses a port in.</summary>
 public enum PortDirection
 {

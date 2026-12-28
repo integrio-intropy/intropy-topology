@@ -83,6 +83,67 @@ public class MaterializationTests
     }
 
     [Fact]
+    public void Build_WithPinnedMessageOnlySubscribed_ShouldMaterializeExternalTopic()
+    {
+        // Arrange: a registry message another system publishes
+        var s = SystemBuilder.Create("test-system");
+        s.AddLoader("sink").Subscribes(TestMessages.Shipped);
+
+        // Act
+        var topic = Assert.Single(s.Build().Topics);
+
+        // Assert
+        Assert.Equal(TopicOwnership.External, topic.Ownership);
+    }
+
+    [Fact]
+    public void Build_WithPinnedMessagePublished_ShouldMaterializeOwnedTopic()
+    {
+        // Arrange: the publishing system owns the topic, whether or not it also subscribes
+        var s = SystemBuilder.Create("test-system");
+        s.AddExtractor("extractor").Publishes(TestMessages.Shipped);
+        s.AddLoader("sink").Subscribes(TestMessages.Shipped);
+
+        // Act
+        var topic = Assert.Single(s.Build().Topics);
+
+        // Assert
+        Assert.Equal(TopicOwnership.Owned, topic.Ownership);
+    }
+
+    [Fact]
+    public void Build_WithUnpinnedMessageOnlySubscribed_ShouldMaterializeOwnedTopic()
+    {
+        // Arrange: a system-internal message whose publisher is not declared yet
+        var s = SystemBuilder.Create("test-system");
+        s.AddLoader("sink").Subscribes(TestMessages.Raw);
+
+        // Act
+        var topic = Assert.Single(s.Build().Topics);
+
+        // Assert
+        Assert.Equal(TopicOwnership.Owned, topic.Ownership);
+    }
+
+    [Fact]
+    public void Build_WithPinnedAndUnpinnedMessagesOnlySubscribed_ShouldMaterializeOwnedTopic()
+    {
+        // Arrange: one message on the topic is this system's own to publish
+        var pinned = MessageRef<ShippedEvent>.Define("shipped", topic: "orders")
+            .WithSchemaVersion("io.example.orders", "order-shipped", "2");
+        var unpinned = MessageRef<RawEvent>.Define("raw", topic: "orders");
+        var s = SystemBuilder.Create("test-system");
+        s.AddLoader("sink").Subscribes(pinned, configure: sub => sub.AlsoHandles(unpinned));
+
+        // Act
+        var topic = Assert.Single(s.Build().Topics);
+
+        // Assert
+        Assert.Equal(["raw", "shipped"], topic.Messages);
+        Assert.Equal(TopicOwnership.Owned, topic.Ownership);
+    }
+
+    [Fact]
     public void Build_WithSamePortInBothDirections_ShouldMaterializeOneResourceWithBothDirections()
     {
         // Arrange

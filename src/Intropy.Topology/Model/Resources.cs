@@ -18,6 +18,12 @@ public sealed record TopicResource
     /// own: each message has one, in <see cref="SystemTopology.MessageGroups"/>.</summary>
     public IReadOnlyList<string> Messages { get; init; } = [];
 
+    /// <summary>Whether this system owns the topic, derived from its publishers and its messages' pins.
+    /// Omitted when serializing an owned topic, so the models of systems without external topics
+    /// serialize unchanged.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public TopicOwnership Ownership { get; init; }
+
     /// <summary>Names of components publishing to the topic (sorted).</summary>
     public required IReadOnlyList<string> Publishers { get; init; }
 

@@ -36,6 +36,7 @@ internal static class TopologyMaterializer
                     PubSubName = t.Key.PubSub,
                     TopicName = t.Key.Topic,
                     Messages = [.. t.Value.Messages],
+                    Ownership = OwnershipOf(t.Value, messages),
                     Publishers = [.. t.Value.Publishers],
                     Subscribers = [.. t.Value.Subscribers],
                 })
@@ -189,6 +190,15 @@ internal static class TopologyMaterializer
                 : null,
         };
     }
+
+    // A message without a pin is this system's own, so a topic carrying one stays owned even when
+    // its publisher is missing.
+    private static TopicOwnership OwnershipOf(
+        TopicAccumulator topic,
+        Dictionary<string, MessageAccumulator> messages) =>
+        topic.Publishers.Count == 0 && topic.Messages.All(name => messages[name].Schema is not null)
+            ? TopicOwnership.External
+            : TopicOwnership.Owned;
 
     private static TopicAccumulator AccumulateTopic(
         Dictionary<(string PubSub, string Topic), TopicAccumulator> topics,

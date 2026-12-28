@@ -102,6 +102,25 @@ public class IntropyGenerateTests
     }
 
     [Fact]
+    public void GraphJson_ShouldEmitOwnershipOfAnExternalTopicOnly()
+    {
+        // Arrange: one topic another system publishes to, one this system does
+        var builder = SystemBuilder.Create("orders");
+        builder.AddLoader("external-loader").Subscribes(OrderSystem.Fulfillment);
+        builder.AddExtractor("raw-extractor").Publishes(OrderSystem.Raw);
+        builder.AddLoader("raw-loader").Subscribes(OrderSystem.Raw);
+
+        // Act
+        using var json = JsonDocument.Parse(IntropyGenerate.GraphJson(builder.Build(), development: null));
+        var topics = json.RootElement.GetProperty("topics").EnumerateArray()
+            .ToDictionary(topic => topic.GetProperty("topic").GetString()!);
+
+        // Assert
+        Assert.Equal("external", topics["order-fulfillment"].GetProperty("ownership").GetString());
+        Assert.False(topics["order-raw"].TryGetProperty("ownership", out _));
+    }
+
+    [Fact]
     public void Run_Graph_ShouldEmitEachSubscriptionsRoutesAndDefault()
     {
         // Act
